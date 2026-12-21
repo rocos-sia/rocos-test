@@ -1,7 +1,6 @@
 """Append-only batch reporting and offline evidence copies. No controller calls."""
 from contextlib import contextmanager
 from datetime import date
-import fcntl
 import getpass
 import hashlib
 import json
@@ -11,6 +10,7 @@ import platform
 import re
 import shutil
 
+from .environment import reports
 from .provenance import digest
 from .records import save
 from .report import CASES, execution, header, now, plan, statistics, summary
@@ -19,13 +19,14 @@ STATES = ("新建", "定位中", "修复中", "待复测", "已关闭", "重新�
 
 
 def root():
-    folder = Path(os.getenv("ROCOS_TEST_REPORTS", str(Path.home() / "Documents/ROCOS测试记录"))).expanduser().resolve()
+    folder = reports()
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     return folder
 
 
 @contextmanager
 def writer():
+    import fcntl
     # The checkout lock alone cannot serialize two test checkouts sharing a report root.
     with (root() / ".writer.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -40,7 +41,7 @@ def read(path, default=None):
 
 def identity(inv):
     fields = {k: inv.get(k) for k in ("repos", "environment", "system", "python", "trace", "viz",
-                                      "reference", "inputs", "executables", "build_version", "node")}
+                                      "reference", "contract", "versions", "inputs", "executables", "build_version", "node")}
     return hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
 
 

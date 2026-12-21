@@ -1,0 +1,5 @@
+assert(robot.IsDisabled())
+robot.SetEnabled()
+assert(robot.GetState() == "STOPPED" and robot.IsEnabled())
+robot.SetDisabled()
+assert(robot.GetState() == "IDLE" and robot.IsDisabled())

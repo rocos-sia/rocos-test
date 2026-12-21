@@ -1,10 +1,26 @@
 """Correlate HTTP and Lua requests with asynchronous controller outcomes."""
 from collections import defaultdict
 import json
+import re
 
 MOTION_PATHS = {"/api/robot/" + name for name in ("movej", "movej_ik", "movel", "movel_fk", "movec")}
 START_EVENTS = {"EventStartReq", "EventServoReq"}
 TERMINAL_STATES = {"STOPPED", "IDLE", "DISABLING", "RCI", "ERROR_STATE"}
+
+
+IDLE_ERRORS = (
+    r"Pause rejected: current motion does not support pausing; state=IDLE, motion_ptr=0x[0-9a-f]+[.]",
+    r"Resume rejected: current motion does not support resuming; state=IDLE, motion_ptr=0x[0-9a-f]+[.]",
+    r"Stop rejected: current motion does not support stopping; state=IDLE, motion_ptr=0x[0-9a-f]+[.]",
+    r"ResetFault rejected: state=IDLE is not ERROR_STATE[.]",
+)
+
+
+def idle_errors(events):
+    # Only the four intended Robot diagnostics, in order, from a dedicated script window.
+    return len(events)==4 and all(
+        e["level"]=="error" and e["module"]=="Robot" and e.get("code") is None and
+        re.fullmatch(pattern,e["message"]) for e,pattern in zip(events,IDLE_ERRORS))
 
 
 def validate(run, manifest, analysis, lines):
@@ -37,7 +53,7 @@ def validate(run, manifest, analysis, lines):
                 errors.append(f"Invalid {key} bus evidence")
         if not compatibility.get("ready") or not compatibility.get("disabled"):
             errors.append("Missing compatibility checks")
-        if case != "up" and not compatibility.get("lease_checked"):
+        if case not in ("up", "campaign") and not compatibility.get("lease_checked"):
             errors.append("Missing HTTP lease evidence")
         if case in ("trace", "lua") and not compatibility.get("enabled"):
             errors.append("Missing drive enable evidence")
@@ -48,6 +64,9 @@ def validate(run, manifest, analysis, lines):
             if not (run / filename).is_file():
                 errors.append(f"Missing {filename}")
 
+    rounds = []
+    if case == "campaign" and (run / "rounds.json").exists():
+        rounds = json.loads((run / "rounds.json").read_text())
     interrupted = False
     simulator_lost = manifest.get("exits", {}).get("mujoco", 0) not in (0, -15)
     for name in ("execution", "final", "diagnostics"):
@@ -74,7 +93,18 @@ def validate(run, manifest, analysis, lines):
             if isinstance(info, dict) and info.get("gap"):
                 errors.append(f"Diagnostics lost: {info['gap']}")
             events = info if isinstance(info, list) else info["events"]
+            expected_ids = set()
+            for step in rounds:
+                if step["scenario"]=="lua-idle" and step.get("script_state")=="COMPLETED":
+                    ids = step.get("diagnostic_ids",[])
+                    selected = [e for e in events if e["id"] in ids]
+                    if not idle_errors(selected) or len(set(ids))!=4 or expected_ids.intersection(ids):
+                        errors.append("Missing scoped idle diagnostics")
+                    else:
+                        expected_ids.update(ids)
             for event in events:
+                if event.get("id") in expected_ids:
+                    continue
                 if event["level"] in ("error", "critical") or (
                         event.get("code") == -1008 and case != "heartbeat"):
                     report = errors.append if simulator_lost and event.get("code") == -1008 else failure
@@ -92,6 +122,11 @@ def validate(run, manifest, analysis, lines):
     if not manifest["trace"]:
         return
 
+    planned = []
+    for row in rounds:
+        for method, path, code in row.get("reject", []):
+            planned.append((method, path, code, row["start_ns"], row["end_ns"]))
+    expected_count = len(planned) + int(case == "trace")
     requests, responses, started, finished = {}, {}, {}, {}
     kinds = {"request": requests, "response": responses, "lua_started": started, "lua_finished": finished}
     summary = None
@@ -152,6 +187,13 @@ def validate(run, manifest, analysis, lines):
             expected = (case == "trace" and path == "/api/robot/movej" and req["method"] == "POST"
                         and res.get("code") == 1003 and res.get("parameters") == {"joints": []}
                         and res.get("motion_id") == 0 and res.get("reason"))
+            for rule in planned:
+                if (rule[:3] == (req["method"], path, res.get("code")) and
+                        rule[3] <= req["mono_ns"] <= res["mono_ns"] <= rule[4] and
+                        res.get("motion_id") == 0 and res.get("reason")):
+                    planned.remove(rule)
+                    expected = True
+                    break
             if expected:
                 analysis["expected_rejections"] += 1
             else:
@@ -168,8 +210,9 @@ def validate(run, manifest, analysis, lines):
             if (requests.get(rid, {}).get("path") == "/api/robot/movej"
                     and response.get("parameters") == {"joints": []} and response.get("success")):
                 failure(f"Invalid MoveJ accepted for request {rid}")
-    if analysis["expected_rejections"] != int(case == "trace"):
-        errors.append("Expected exactly one invalid MoveJ rejection in trace case")
+    if analysis["expected_rejections"] != expected_count:
+        errors.append("Missing planned command rejection" if case == "campaign" else
+                      "Expected exactly one invalid MoveJ rejection in trace case")
     if set(started) != set(finished):
         errors.append("Missing Lua start or finish")
     for rid in started.keys() & finished.keys():
@@ -228,7 +271,9 @@ def validate(run, manifest, analysis, lines):
         outcome = "failed" if failed else "stopped" if stopped else "completed"
         if (last.get("outcome", None if strict else outcome) != outcome
                 or outcome == "completed" and last["event"] not in ("EventSuccessed", "EventAtTarget")
-                or outcome == "stopped" and case != "up"):
+                or outcome == "stopped" and case != "up" and not any(
+                    row["scenario"] == "pause-stop" and row["start_ns"] <= first["mono_ns"]
+                    <= last["mono_ns"] <= row["end_ns"] for row in rounds)):
             errors.append(f"Motion {motion} unexpected terminal outcome {last['event']}")
         analysis["motions"].append(dict(motion_id=motion, request_id=rid, parent_id=req.get("parent_id"),
                                         script_id=req.get("script_id"), line=req.get("line"),

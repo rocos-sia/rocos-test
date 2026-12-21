@@ -1,6 +1,6 @@
 # Resolve paths relative to the rocos-test checkout.
 app: ../rocos-app-v3
-simulator: ../rocos-mujoco
+simulator: ../rocos-mujoco-v3
 viz: ../rocos-viz
 trace_build: build/trace
 normal_build: build

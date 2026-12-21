@@ -62,7 +62,7 @@ def header(s, inv):
         f"构建 {s['build_id']} · Trace {inv.get('trace')} · Viz {inv.get('viz', '未记录')} · {inv.get('system')}",
         versions + "（* 工作区有改动），详见 [环境清单](environment/inventory.json)。",
         "参考差异：" + ("，".join(inv["differences"]) or "无") if "differences" in inv else "历史基线差异未采集。",
-        f"接口依据为 Apifox ROCOS API，核对日期 {inv.get('reference', {}).get('api', {}).get('reviewed', '历史未记录')}。",
+        "契约来源：" + inv.get("contract", {}).get("label", "历史未记录"),
         f"主站 {cfg.get('master_id')} · 周期 {cfg.get('period_us')} µs · 等待上限 {cfg.get('timeout_s')} s · "
         f"黑匣子 {cfg.get('blackbox')} · 本机单调时钟 ns，墙钟带时区。",
         "目标为基础链路回归。限隔离仿真，不覆盖真实驱动、力矩精度和硬实时。配置与启动参数见各次清单。",

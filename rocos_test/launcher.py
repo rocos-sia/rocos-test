@@ -1,7 +1,6 @@
 """One isolated, foreground-owned MuJoCo stack per checkout."""
 from contextlib import contextmanager
 from datetime import datetime
-import fcntl
 import os
 import platform
 import re
@@ -9,13 +8,14 @@ import signal
 import sys
 from pathlib import Path
 import shutil
-import socket
 import subprocess
 import time
 
 import yaml
 
-from . import compatibility
+from . import compatibility, contract
+from .environment import config
+from .doctor import doctor_report, versions
 from .client import Controller
 from .records import save
 from .provenance import digest, fingerprint, git_info, loaded_libraries
@@ -25,12 +25,9 @@ RESULTS = ROOT / "results"
 LOCAL = "127.0.0.1"
 
 
-def config():
-    return yaml.safe_load((ROOT / "config/environment.yaml").read_text())
-
-
 @contextmanager
 def exclusive():
+    import fcntl
     RESULTS.mkdir(exist_ok=True)
     with (RESULTS / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -47,6 +44,7 @@ class Stack:
         self.repos["test"] = ROOT
         self.repos.update(app_shm=self.repos["app"] / "3rdparty/rocos-shm",
                           simulator_shm=self.repos["simulator"] / "third_party/rocos-shm",
+                          pinocchio=self.repos["app"] / "3rdparty/pinocchio",
                           pin_ik=self.repos["app"] / "3rdparty/pin_ik")
         self.compat = {"ready": False, "reference": yaml.safe_load((ROOT / "config/baseline.yaml").read_text())}
         build = self.cfg["trace_build" if trace else "normal_build"]
@@ -105,64 +103,19 @@ class Stack:
         version = self.app.parents[1] / "ver.h"
         match = re.search(r'#define\s+ROCOS_APP_VERSION\s+"([^"]+)"', version.read_text()) if version.exists() else None
         return dict(build_version=match[1] if match else "unknown", node=platform.node(),
-                    repos=repos, environment=self.cfg, system=platform.platform(), python=sys.version,
+                    repos=repos, environment=self.cfg, contract=contract.source(), versions=versions(self),
+                    system=platform.platform(), python=sys.version,
                     trace=self.trace, viz=self.viz, reference=self.compat["reference"],
                     differences=self.compat["differences"],
                     inputs={str(p): digest(p) for p in paths if p.is_file()},
                     executables={k: fingerprint(p) for k, p in binaries.items() if p.is_file()})
 
     def doctor(self):
-        if not isinstance(self.master_id, int) or self.master_id <= 1:
-            raise ValueError("请使用独立的仿真主站 ID，保留 0 和 1")
-        box = self.cfg["blackbox"]
-        if any(not 0 <= box[k] <= 3600 for k in ("before_s", "after_s")) or not (
-                0 < box["overrun_us"] <= 3600000000 and box["max_output_mib"] > 0):
-            raise ValueError("Invalid blackbox configuration")
-        if self.cfg["stale_us"] <= 0:
-            raise ValueError("Invalid heartbeat threshold")
-        for exe in (self.app, self.sim, self.recorder):
-            if not os.access(exe, os.X_OK):
-                raise FileNotFoundError(exe)
-        if self.viz and not (self.repos["viz"] / "node_modules/vite/bin/vite.js").exists():
-            raise RuntimeError("请先在 rocos-viz 执行 npm ci")
-        for command in ("git", "fuser", "stdbuf", *(["node"] if self.viz else [])):
-            if not shutil.which(command):
-                raise FileNotFoundError(command)
-        for path in self.ipc_paths:
-            if os.path.lexists(path):
-                raise RuntimeError(f"仿真主站 IPC 已存在，保留原对象并拒绝启动: {path}")
-        if self.cfg["period_us"] != 1000 or self.cfg["timeout_s"] <= 0:
-            raise ValueError("Talon requires 1000 μs and a positive timeout")
-        if shutil.disk_usage(ROOT).free < 64 * 1024**2:
-            raise RuntimeError("Less than 64 MiB free for startup")
-        for path in [self.repos["app"] / "config/robots/talon" / name
-                     for name in ("mjcf/scene.xml", "hardware.yaml", "robot.yaml", "robot.urdf")]:
-            if not path.is_file():
-                raise FileNotFoundError(path)
-        for name, path in self.repos.items():
-            if (name != "viz" or self.viz) and not (path / ".git").exists():
-                raise RuntimeError(f"Missing checkout: {name}")
-        if not all((self.repos[name] / "include").is_dir() for name in ("app_shm", "simulator_shm")):
-            raise RuntimeError("Missing SHM include directory")
-        self.axes = compatibility.model_checks(self.repos["app"] / "config/robots/talon",
-                                                yaml.safe_load((ROOT / "config/talon/app.yaml").read_text()),
-                                                self.cfg["period_us"])
-        cache = self.app.parents[1] / "CMakeCache.txt"
-        if cache.exists():
-            expected = "ON" if self.trace else "OFF"
-            if f"ROCOS_ENABLE_TRACE:BOOL={expected}" not in cache.read_text().splitlines():
-                raise RuntimeError(f"Expected ROCOS_ENABLE_TRACE={expected} in {cache}")
-        ports = [self.cfg["control_port"], self.cfg["diagnostics_port"]]
-        if self.viz:
-            ports.append(self.cfg["viz_port"])
-        if len(set(ports)) != len(ports):
-            raise ValueError("端口配置重复")
-        for port in ports:
-            if not isinstance(port, int) or not 1 <= port <= 65535:
-                raise ValueError(f"Invalid port {port}")
-            with socket.socket() as probe:
-                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-                probe.bind((LOCAL, port))
+        report = doctor_report(self, browser=False)
+        failures = [f"{r['id']}: {r['actual']} ({r['expected']})"
+                    for r in report["checks"] if r["status"] == "FAIL"]
+        if failures:
+            raise RuntimeError("\n".join(failures))
 
     def prepare(self):
         for directory in (self.logs, self.data, self.run / "home", self.settings / "scripts",

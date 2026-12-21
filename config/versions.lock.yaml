@@ -1,0 +1,29 @@
+# Reference only. v3 is mandatory, differences within v3 are recorded.
+repos:
+  app: 632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6
+  simulator: c6c0f14c0e033a9242aa6692a37bc078e64add12
+  viz: d39df3a3bd8c83acf5e24eb6dc82b18ee7a2e5d1
+  app_shm: 14618b7d7502873640422ee187e9607a80211586
+  simulator_shm: 87c436c49777834964a5f1a38d46b4e0c74d34b2
+  pin_ik: 92e2d56185a843d48ade921809fa1fa681a34cf7
+  pinocchio: ed3bb75ce96cf26e84aebd8b73785407950a0f1f
+runtime:
+  python_min: '3.10'
+  pyyaml_min: '5.4'
+  node: ^20.19.0 || >=22.12.0
+  viz_lock_sha256: 06a2673ae014d0814ca3344ba34e8329892d62192147d8131463c349d4fe75d4
+snapshot_sha256: 8699644526c25ee7a8e84c230b176f635c14893c18d2c9f952ee6080eaa4f4e8
+model:
+  ecm.yaml: a37eb5d98f5167456641159ccad27be8d755a3f2177d6ab0a5d9d6b297528891
+  eni7.xml: 97389f7819b8bac814b07ec7d16ec3ecaf078844b8e49f31411b4cb844db40c7
+  hardware.yaml: edbeb7da1c56dfe91cb934fdc33e5b83297dbb901647ff7b6ab69dde645b3348
+  igh.yaml: 844e9a3b2405822029c9f932dd3b62b051a132c64ff4bd2331ecad32592d6fd0
+  mjcf/mujoco.yaml: 5778739b70c5a2588a13b07c7951e1a80f6a50b3c8693862178fa4d25291740d
+  mjcf/scene.xml: 485c293d4f0b02ab40806e53f80cef529dc1ca320e203546461fe7dcefdadd19
+  mjcf/talon.xml: d658b0cfcdd4bb5260d4601788c8469bae61a8eab87a9d208bf7c37f75b83e16
+  robot.urdf: 7b46b742618ebe190752d08a9470f93c81deb7f10dcbf8144c67f7ee914c3b68
+  robot.yaml: a2a72123876341490a940c1db98938cca7d53f2ccb00c582b392941ff0636b47
+build:
+  trace: 'ON'
+  normal: 'OFF'
+  visualization: 'OFF'

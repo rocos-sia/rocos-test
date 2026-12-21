@@ -23,6 +23,8 @@ def supervise(args):
     parent = os.getpid()
     signals = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP}
     old = signal.pthread_sigmask(signal.SIG_BLOCK, signals)
+    sys.stdout.flush()
+    sys.stderr.flush()
     pid = os.fork()
     if not pid:
         os.setsid()
@@ -31,7 +33,16 @@ def supervise(args):
         for sig in signals:
             signal.signal(sig, stack.interrupted_by)
         signal.pthread_sigmask(signal.SIG_SETMASK, old)
-        return session(args, stack)
+        # A worker must never return into the parent campaign loop.
+        try:
+            code = session(args, stack)
+        except BaseException:
+            import traceback
+            traceback.print_exc()
+            code = 1
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(code)
 
     def forward(sig, _frame):
         try:
@@ -39,10 +50,11 @@ def supervise(args):
         except ProcessLookupError:
             pass
 
-    for sig in signals:
-        signal.signal(sig, forward)
+    previous = {sig: signal.signal(sig, forward) for sig in signals}
     signal.pthread_sigmask(signal.SIG_SETMASK, old)
     status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+    for sig, handler in previous.items():
+        signal.signal(sig, handler)
     return status if status >= 0 else 128 - status
 
 
@@ -55,6 +67,9 @@ def evaluate(run):
         analyze(run, analysis)
         if not manifest.get("case") or manifest.get("format", 1) < 2:
             analysis["errors"].append("Legacy run lacks required case or execution evidence")
+        elif manifest["case"] == "campaign" and manifest["run_id"] == run.name:
+            from .campaign import verify
+            verify(run, analysis)
         elif manifest["case"] not in CASES or manifest["run_id"] != run.name:
             analysis["errors"].append("Unknown scenario or mismatched run ID")
         elif not analysis["errors"] or (manifest["case"] in ("trace", "lua") and analysis.get("motions")):
@@ -72,11 +87,6 @@ def evaluate(run):
 
 def session(args, stack=None):
     stack = stack or Stack(trace=not args.normal, viz=not args.no_viz)
-    if args.action == "doctor":
-        stack.doctor()
-        print(json.dumps(stack.inventory()["differences"], ensure_ascii=False))
-        print("OK", stack.sim, stack.app, stack.recorder, sep="\n")
-        return 0
     case = getattr(args, "case", "up")
     stack.case = case
     batch = None
@@ -100,7 +110,17 @@ def session(args, stack=None):
         stack.run.mkdir(mode=0o700)
         if case in ("trace", "lua") and args.normal:
             raise ValueError("This case requires the trace build")
+        if args.action == "campaign":
+            from .batch import identity
+            ids.update(sequence=args.sequence, scenario=args.scenario, mode=args.mode,
+                       round_start=args.offset+1, planned_rounds=args.rounds)
+            save(args.ticket, dict(scenario=args.scenario, run_id=stack.run.name))
+            if identity(stack.inventory()) != args.baseline:
+                raise ValueError("Sequence baseline changed")
         stack.start()
+        if args.action == "campaign":
+            from .campaign import check_runtime
+            check_runtime(stack.manifest, args)
         if batch:
             batch.check_runtime(stack.manifest)
         phase = "用例执行"
@@ -111,7 +131,11 @@ def session(args, stack=None):
                 stack.check()
                 time.sleep(0.2)
         else:
-            getattr(basic, case)(stack)
+            if case == "campaign":
+                from .campaign import execute_rounds
+                execute_rounds(stack, args)
+            else:
+                getattr(basic, case)(stack)
         stack.check()
     except KeyboardInterrupt:
         if case != "up":
@@ -234,6 +258,14 @@ def batch_command(args):
 def main():
     parser = argparse.ArgumentParser(prog="rocos-test")
     commands = parser.add_subparsers(required=True, dest="action")
+    catalog = commands.add_parser("matrix")
+    catalog.add_argument("--json", action="store_true")
+    series = commands.add_parser("campaign", help="Run independent planned cycles, stop at first failure")
+    series.add_argument("scenarios", nargs="+", help="case IDs or groups from matrix")
+    series.add_argument("--rounds", type=int, default=10, help="1 = smoke only")
+    series.add_argument("--mode", choices=("cold","session","flow"), default="cold")
+    series.add_argument("--no-viz", action="store_true")
+    series.add_argument("--prerequisite", help="T0 campaign ID for real T1")
     commands.add_parser("down")
     commands.add_parser("analyze").add_argument("run_id")
     batches = commands.add_parser("batch").add_subparsers(required=True, dest="operation")
@@ -259,6 +291,8 @@ def main():
         cmd = commands.add_parser(name)
         cmd.add_argument("--no-viz", action="store_true")
         cmd.add_argument("--normal", action="store_true", help="use App compiled without Trace")
+        if name == "doctor":
+            cmd.add_argument("--json", action="store_true")
         if name == "run":
             cmd.add_argument("--batch")
             cmd.add_argument("--retest")
@@ -266,6 +300,26 @@ def main():
             cmd.add_argument("case", choices=RUN_CASES, default="startup", nargs="?")
     args = parser.parse_args()
     try:
+        if args.action == "doctor":
+            from .doctor import output
+            return output(args)
+        if args.action == "matrix":
+            from . import matrix, contract
+            rows = matrix.inventory()
+            from .environment import branch
+            app = Stack().repos["app"]
+            if branch(app) != "v3":
+                raise ValueError(f"Expected App v3 at {app}")
+            drift = matrix.audit(app)
+            if args.json:
+                print(json.dumps(dict(rows=rows, drift=drift, contract=contract.source()), ensure_ascii=False, indent=2))
+            else:
+                for row in rows:
+                    print(row["level"], row["object"], row.get("case") or ",".join(row.get("cases",{})),
+                          row["condition"])
+                print("Flows:", *matrix.FLOWS, "Groups:", *matrix.GROUPS)
+                print("Drift:", drift)
+            return int(any(drift.values()))
         if args.action == "down":
             active = RESULTS / ".active"
             if not active.exists():
@@ -278,7 +332,13 @@ def main():
                     return int(json.loads((run / "result.json").read_text())["status"] != "PASS")
                 time.sleep(0.2)
             raise TimeoutError("Waiting for shutdown and archive")
+        if sys.platform != "linux":
+            from .doctor import PLATFORM
+            raise RuntimeError(PLATFORM)
         with exclusive():
+            if args.action == "campaign":
+                from . import campaign
+                return campaign.run(args, supervise)
             if args.action == "batch":
                 with writer():
                     return batch_command(args)
@@ -289,7 +349,7 @@ def main():
             if args.action == "run":
                 with writer():
                     return supervise(args)
-            return session(args) if args.action == "doctor" else supervise(args)
+            return supervise(args)
     except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
         print(exc, file=sys.stderr)
         return 1

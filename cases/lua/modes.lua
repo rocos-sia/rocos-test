@@ -1,0 +1,5 @@
+assert(robot.GetState() == "IDLE")
+robot.SetWorkMode("position")
+robot.SetServoMode("cartesian")
+robot.SetServoMode("joint")
+assert(not robot.IsControlActive())

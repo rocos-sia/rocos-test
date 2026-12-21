@@ -1,0 +1,6080 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ROCOS API",
+    "version": "3.0.0"
+  },
+  "x-apifox": {
+    "project": 8387612,
+    "module": 7912103,
+    "branch": 8154879,
+    "reviewed": "2026-12-21"
+  },
+  "paths": {
+    "/api/calibration/object": {
+      "post": {
+        "x-apifox-id": 493580539,
+        "summary": "设置工件坐标系（等同 POST /api/robot/object_frame）",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "frame"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "frame": {
+                    "$ref": "#/components/schemas/298892390"
+                  },
+                  "pose": {
+                    "$ref": "#/components/schemas/298892390"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calibration/pose": {
+      "post": {
+        "x-apifox-id": 493580537,
+        "summary": "采集六点法标定的真实法兰位姿",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323159536"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 6
+                  },
+                  "session_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "index"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calibration/result": {
+      "get": {
+        "x-apifox-id": 493580541,
+        "summary": "查询六点法标定会话及结果",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323159536"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calibration/run": {
+      "post": {
+        "x-apifox-id": 493580540,
+        "summary": "计算六点法工具坐标系（不自动保存或激活）",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323159536"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "session_id": {
+                    "type": "string"
+                  },
+                  "max_error": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 0.05,
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "session_id"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calibration/save": {
+      "post": {
+        "x-apifox-id": 528328179,
+        "summary": "保存服务端六点标定结果",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "session_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "session_id"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calibration/tool": {
+      "post": {
+        "x-apifox-id": 493580538,
+        "summary": "设置工具坐标系（等同 POST /api/robot/tool_frame）",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/323159531"
+                        }
+                      },
+                      "required": [
+                        "data"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+                  },
+                  "frame": {
+                    "$ref": "#/components/schemas/298892390"
+                  },
+                  "pose": {
+                    "$ref": "#/components/schemas/298892390"
+                  },
+                  "persist": {
+                    "type": "boolean"
+                  },
+                  "previous_name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "frame"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "pose"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/control/acquire": {
+      "post": {
+        "x-apifox-id": 500841099,
+        "summary": "申请机器人控制权",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/304036567"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "client_name": {
+                    "type": "string"
+                  },
+                  "client_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/control/heartbeat": {
+      "post": {
+        "x-apifox-id": 527097262,
+        "summary": "持有者会话心跳",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/304036567"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/control/release": {
+      "post": {
+        "x-apifox-id": 500841100,
+        "summary": "释放机器人控制权",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/control/status": {
+      "get": {
+        "x-apifox-id": 500841102,
+        "summary": "查询控制权状态",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/304036567"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/control/takeover": {
+      "post": {
+        "x-apifox-id": 500841101,
+        "summary": "强制抢占控制权",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/304036567"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "client_name": {
+                    "type": "string"
+                  },
+                  "client_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/logs": {
+      "get": {
+        "x-apifox-id": 528259510,
+        "summary": "查询控制器最近的警告与错误日志",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^([A-Za-z0-9-]+:[0-9]+)?$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323121146"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求有误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323121147"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "服务器故障",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323121147"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/logs/file/latest": {
+      "get": {
+        "x-apifox-id": 528259512,
+        "summary": "下载控制器当前日志文件的快照",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "记录不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323121147"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323121147"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323121147"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "服务器故障",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323121147"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/logs/stream": {
+      "get": {
+        "x-apifox-id": 528259511,
+        "summary": "实时订阅控制器日志（SSE）",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^([A-Za-z0-9-]+:[0-9]+)?$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Last-Event-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^([A-Za-z0-9-]+:[0-9]+)?$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求有误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323121147"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323121147"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "服务器故障",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323121147"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/active_object_frame": {
+      "post": {
+        "x-apifox-id": 493584036,
+        "summary": "激活指定工件坐标系",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/active_tool_frame": {
+      "post": {
+        "x-apifox-id": 493584035,
+        "summary": "激活指定工具坐标系",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/323159532"
+                        }
+                      },
+                      "required": [
+                        "data"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "persist": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/damping": {
+      "post": {
+        "x-apifox-id": 493657082,
+        "summary": "设置机器人阻尼系数",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stiffness",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/disable": {
+      "post": {
+        "x-apifox-id": 493580515,
+        "summary": "全局下电 / 关闭使能",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/drag/start": {
+      "post": {
+        "x-apifox-id": 493580535,
+        "summary": "启动拖拽示教",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "flag",
+                  "direction"
+                ],
+                "properties": {
+                  "flag": {
+                    "type": "string",
+                    "enum": [
+                      "J0",
+                      "J1",
+                      "J2",
+                      "J3",
+                      "J4",
+                      "J5",
+                      "J6",
+                      "TOOL_X",
+                      "TOOL_Y",
+                      "TOOL_Z",
+                      "TOOL_ROLL",
+                      "TOOL_PITCH",
+                      "TOOL_YAW",
+                      "FLANGE_X",
+                      "FLANGE_Y",
+                      "FLANGE_Z",
+                      "FLANGE_ROLL",
+                      "FLANGE_PITCH",
+                      "FLANGE_YAW",
+                      "OBJECT_X",
+                      "OBJECT_Y",
+                      "OBJECT_Z",
+                      "OBJECT_ROLL",
+                      "OBJECT_PITCH",
+                      "OBJECT_YAW",
+                      "BASE_X",
+                      "BASE_Y",
+                      "BASE_Z",
+                      "BASE_ROLL",
+                      "BASE_PITCH",
+                      "BASE_YAW",
+                      "NULLSPACE"
+                    ]
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "POSITIVE",
+                      "NEGATIVE",
+                      "NONE"
+                    ]
+                  },
+                  "max_speed": {
+                    "type": "number"
+                  },
+                  "max_acceleration": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/drag/stop": {
+      "post": {
+        "x-apifox-id": 493580536,
+        "summary": "停止拖拽示教",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/enable": {
+      "post": {
+        "x-apifox-id": 493580514,
+        "summary": "全局使能机器人",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/enabled": {
+      "get": {
+        "x-apifox-id": 493580513,
+        "summary": "查询使能状态",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/298892394"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/frames/load": {
+      "post": {
+        "x-apifox-id": 493584037,
+        "summary": "从 YAML 文件加载坐标系",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/298894373"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/frames/save": {
+      "post": {
+        "x-apifox-id": 493584038,
+        "summary": "保存坐标系到 YAML 文件",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/298894373"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/impedance": {
+      "get": {
+        "x-apifox-id": 500873904,
+        "summary": "获取当前阻抗控制参数（关节空间 + 笛卡尔空间）",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/304058048"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/info": {
+      "get": {
+        "x-apifox-id": 493580510,
+        "summary": "获取机器人与控制器信息",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/298892395"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/jog/cartesian": {
+      "post": {
+        "x-apifox-id": 493584023,
+        "summary": "笛卡尔点动",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "twist"
+                ],
+                "properties": {
+                  "twist": {
+                    "type": "array",
+                    "minItems": 6,
+                    "maxItems": 6,
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "frame": {
+                    "type": "string",
+                    "enum": [
+                      "BASE",
+                      "FLANGE",
+                      "TOOL",
+                      "OBJECT"
+                    ]
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "POSITIVE",
+                      "NEGATIVE"
+                    ]
+                  },
+                  "speed": {
+                    "type": "number"
+                  },
+                  "timeout": {
+                    "type": "number"
+                  },
+                  "dir_threshold": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/jog/joint": {
+      "post": {
+        "x-apifox-id": 493584022,
+        "summary": "关节点动",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "joints"
+                ],
+                "properties": {
+                  "joints": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "POSITIVE",
+                      "NEGATIVE"
+                    ]
+                  },
+                  "speed": {
+                    "type": "number"
+                  },
+                  "timeout": {
+                    "type": "number"
+                  },
+                  "dir_threshold": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/jog/nullspace": {
+      "post": {
+        "x-apifox-id": 493584024,
+        "summary": "零空间点动",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "joints"
+                ],
+                "properties": {
+                  "joints": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "POSITIVE",
+                      "NEGATIVE"
+                    ]
+                  },
+                  "speed": {
+                    "type": "number"
+                  },
+                  "timeout": {
+                    "type": "number"
+                  },
+                  "dir_threshold": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/jog/stop": {
+      "post": {
+        "x-apifox-id": 493584026,
+        "summary": "停止点动",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/jog/svd": {
+      "post": {
+        "x-apifox-id": 493584025,
+        "summary": "SVD 维度速度点动",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "dim_speeds"
+                ],
+                "properties": {
+                  "dim_speeds": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "timeout": {
+                    "type": "number"
+                  },
+                  "dir_threshold": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/load_params": {
+      "get": {
+        "x-apifox-id": 528259513,
+        "summary": "获取当前负载参数",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323121150"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "x-apifox-id": 528259514,
+        "summary": "设置当前负载参数",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323121151"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mass": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "com": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "required": [
+                  "mass"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/load_params/save": {
+      "post": {
+        "x-apifox-id": 528259515,
+        "summary": "将当前负载参数保存为 YAML 文件",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/323121152"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/motion/preview": {
+      "post": {
+        "x-apifox-id": 531765647,
+        "summary": "运动预览（不驱动真机）",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/325568348"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/325568346"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/move_status": {
+      "get": {
+        "x-apifox-id": 493584021,
+        "summary": "查询运动/任务状态",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "task_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/298894370"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/movec": {
+      "post": {
+        "x-apifox-id": 493584016,
+        "summary": "笛卡尔圆弧运动 (MoveC)",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pose_start": {
+                    "$ref": "#/components/schemas/298892390"
+                  },
+                  "center_frame": {
+                    "$ref": "#/components/schemas/298892390"
+                  },
+                  "theta": {
+                    "type": "number"
+                  },
+                  "pose_via": {
+                    "$ref": "#/components/schemas/298892390"
+                  },
+                  "pose_goal": {
+                    "$ref": "#/components/schemas/298892390"
+                  },
+                  "pose_to": {
+                    "$ref": "#/components/schemas/298892390"
+                  },
+                  "velocity": {
+                    "type": "number"
+                  },
+                  "acceleration": {
+                    "type": "number"
+                  },
+                  "jerk": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/movej": {
+      "post": {
+        "x-apifox-id": 493584012,
+        "summary": "关节空间运动 (MoveJ)",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "joints"
+                ],
+                "properties": {
+                  "joints": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "velocity": {
+                    "type": "number"
+                  },
+                  "acceleration": {
+                    "type": "number"
+                  },
+                  "jerk": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/movej_ik": {
+      "post": {
+        "x-apifox-id": 493584013,
+        "summary": "笛卡尔位姿逆解运动 (MoveJ_IK)",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "pose"
+                ],
+                "properties": {
+                  "pose": {
+                    "$ref": "#/components/schemas/298892390"
+                  },
+                  "velocity": {
+                    "type": "number"
+                  },
+                  "acceleration": {
+                    "type": "number"
+                  },
+                  "jerk": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/movel": {
+      "post": {
+        "x-apifox-id": 493584014,
+        "summary": "笛卡尔直线运动 (MoveL)",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "pose"
+                ],
+                "properties": {
+                  "pose": {
+                    "$ref": "#/components/schemas/298892390"
+                  },
+                  "tool_name": {
+                    "type": "string"
+                  },
+                  "velocity": {
+                    "type": "number"
+                  },
+                  "acceleration": {
+                    "type": "number"
+                  },
+                  "jerk": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/movel_fk": {
+      "post": {
+        "x-apifox-id": 493584015,
+        "summary": "关节空间直线运动 (MoveL_FK)",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "joints"
+                ],
+                "properties": {
+                  "joints": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "tool_name": {
+                    "type": "string"
+                  },
+                  "velocity": {
+                    "type": "number"
+                  },
+                  "acceleration": {
+                    "type": "number"
+                  },
+                  "jerk": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/object_frame": {
+      "delete": {
+        "x-apifox-id": 493584034,
+        "summary": "删除指定工件坐标系",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "x-apifox-id": 493584032,
+        "summary": "查询指定工件坐标系",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/298894372"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "x-apifox-id": 493584033,
+        "summary": "设置/新增工件坐标系",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/298894372"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "frame"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "frame": {
+                    "$ref": "#/components/schemas/298892390"
+                  },
+                  "pose": {
+                    "$ref": "#/components/schemas/298892390"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/object_frames": {
+      "get": {
+        "x-apifox-id": 493584028,
+        "summary": "获取所有工件坐标系名称列表",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/298894371"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/pause": {
+      "post": {
+        "x-apifox-id": 493584017,
+        "summary": "暂停运动",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/rci/disable": {
+      "post": {
+        "x-apifox-id": 534703350,
+        "summary": "关闭 RCI 外部控制入口",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/327620769"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/rci/enable": {
+      "post": {
+        "x-apifox-id": 534703349,
+        "summary": "开启 RCI 外部控制入口",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/327620769"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/rci/start": {
+      "post": {
+        "x-apifox-id": 534703351,
+        "summary": "接入 RCI 并启动 UDP 伺服会话",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/327620770"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "joint",
+                      "cartesian"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/rci/status": {
+      "get": {
+        "x-apifox-id": 534703353,
+        "summary": "查询 RCI 状态及最后伺服诊断",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/327620769"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/rci/stop": {
+      "post": {
+        "x-apifox-id": 534703352,
+        "summary": "停止当前 RCI 伺服会话",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/327620769"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/reset": {
+      "post": {
+        "x-apifox-id": 493584011,
+        "summary": "清除机器人报警并按硬件使能状态复位",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "robot_state": {
+                              "type": "string",
+                              "enum": [
+                                "STOPPED",
+                                "IDLE",
+                                "ERROR_STATE"
+                              ]
+                            },
+                            "enabled": {
+                              "type": "boolean"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/resume": {
+      "post": {
+        "x-apifox-id": 493584018,
+        "summary": "继续运动",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/servo/mode": {
+      "post": {
+        "x-apifox-id": 493786643,
+        "summary": "设置伺服运动模式",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "joint",
+                      "cartesian"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/servo/start": {
+      "post": {
+        "x-apifox-id": 493788813,
+        "summary": "启动 UDP 伺服运动模式",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298894369"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "port": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 65535
+                            },
+                            "session_id": {
+                              "type": "string",
+                              "pattern": "^[0-9a-f]{32}$"
+                            },
+                            "protocol_version": {
+                              "type": "integer",
+                              "enum": [
+                                2
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/servo/stop": {
+      "post": {
+        "x-apifox-id": 493789202,
+        "summary": "停止 UDP 伺服运动模式",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/state": {
+      "get": {
+        "x-apifox-id": 493580509,
+        "summary": "获取机器人完整状态快照",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/298892396"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "rci": {
+                              "$ref": "#/components/schemas/327620767"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/stiffness": {
+      "post": {
+        "x-apifox-id": 493657055,
+        "summary": "设置机器人刚度系数",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stiffness",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/stop": {
+      "post": {
+        "x-apifox-id": 493584019,
+        "summary": "停止运动",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/tcp": {
+      "get": {
+        "x-apifox-id": 528323509,
+        "summary": "查询当前或指定工具的实时 TCP 位姿",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_.-]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/323166825"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/tool_frame": {
+      "delete": {
+        "x-apifox-id": 493584031,
+        "summary": "删除指定工具坐标系",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "persist",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/323159532"
+                        }
+                      },
+                      "required": [
+                        "data"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "x-apifox-id": 493584029,
+        "summary": "查询指定工具坐标系",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/298894372"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "x-apifox-id": 493584030,
+        "summary": "设置/新增工具坐标系",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/323159531"
+                        }
+                      },
+                      "required": [
+                        "data"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+                  },
+                  "frame": {
+                    "$ref": "#/components/schemas/298892390"
+                  },
+                  "pose": {
+                    "$ref": "#/components/schemas/298892390"
+                  },
+                  "persist": {
+                    "type": "boolean"
+                  },
+                  "previous_name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "frame"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "pose"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/tool_frames": {
+      "get": {
+        "x-apifox-id": 493584027,
+        "summary": "获取所有工具坐标系名称列表",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/323159530"
+                        }
+                      },
+                      "required": [
+                        "data"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/tool_package/asset": {
+      "get": {
+        "x-apifox-id": 528328175,
+        "summary": "获取工具包不可变模型资源",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/tool_package/export": {
+      "get": {
+        "x-apifox-id": 528328176,
+        "summary": "导出原始或含本机 TCP 的工具 ZIP",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "calibrated",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "package_version",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/tool_package/installation": {
+      "get": {
+        "x-apifox-id": 528328177,
+        "summary": "导出本机工具安装 YAML",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "x-apifox-id": 528328178,
+        "summary": "恢复本机工具安装 YAML",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/tool_package/overrides": {
+      "post": {
+        "x-apifox-id": 528328174,
+        "summary": "保存本机安装与局部 TCP 覆盖",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740990
+                  },
+                  "mount": {
+                    "$ref": "#/components/schemas/298892390"
+                  },
+                  "tcp": {
+                    "$ref": "#/components/schemas/298892390"
+                  }
+                },
+                "required": [
+                  "name",
+                  "digest",
+                  "revision",
+                  "mount",
+                  "tcp"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/tool_packages": {
+      "get": {
+        "x-apifox-id": 528328171,
+        "summary": "获取控制器工具包列表",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/298892389"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/323169482"
+                        }
+                      },
+                      "required": [
+                        "data"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/tool_packages/import": {
+      "post": {
+        "x-apifox-id": 528328172,
+        "summary": "导入或明确更新工具 ZIP",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "expected_digest",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/tool_packages/reload": {
+      "post": {
+        "x-apifox-id": 528328173,
+        "summary": "扫描控制器工具目录",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298892389"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/urdf": {
+      "get": {
+        "x-apifox-id": 493580511,
+        "summary": "获取机器人 URDF 模型 XML",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "text/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/urdf/mesh": {
+      "get": {
+        "x-apifox-id": 493580512,
+        "summary": "获取连杆 3D Mesh 文件 (STL)",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/wait_move": {
+      "post": {
+        "x-apifox-id": 493584020,
+        "summary": "等待当前运动结束（阻塞）",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894369"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/robot/workmode": {
+      "post": {
+        "x-apifox-id": 493580516,
+        "summary": "设置工作模式",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "position",
+                      "ee_admit_teach",
+                      "jnt_admit_teach",
+                      "jnt_imp",
+                      "cart_imp"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/script/breakpoint/add": {
+      "post": {
+        "x-apifox-id": 493584046,
+        "summary": "添加断点",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894378"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/298894375"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/script/breakpoint/clear": {
+      "post": {
+        "x-apifox-id": 493584048,
+        "summary": "清空所有断点",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894378"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/script/breakpoint/remove": {
+      "post": {
+        "x-apifox-id": 493584047,
+        "summary": "删除断点",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894378"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/298894375"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/script/download": {
+      "get": {
+        "x-apifox-id": 527097261,
+        "summary": "下载单个 Lua 脚本源码",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/script/list": {
+      "get": {
+        "x-apifox-id": 527097260,
+        "summary": "列出 scripts 目录下可用的 Lua 脚本",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/322317146"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/script/pause": {
+      "post": {
+        "x-apifox-id": 493584041,
+        "summary": "暂停 Lua 脚本",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894378"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/script/resume": {
+      "post": {
+        "x-apifox-id": 493584042,
+        "summary": "继续 Lua 脚本",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894378"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/script/run": {
+      "post": {
+        "x-apifox-id": 493584040,
+        "summary": "异步执行已加载的 Lua 脚本",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894378"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/script/status": {
+      "get": {
+        "x-apifox-id": 493584045,
+        "summary": "获取 Lua 脚本状态",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894378"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/script/step": {
+      "post": {
+        "x-apifox-id": 493584044,
+        "summary": "单步执行 Lua 脚本",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894378"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/script/stop": {
+      "post": {
+        "x-apifox-id": 493584043,
+        "summary": "停止 Lua 脚本",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894378"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/script/upload": {
+      "post": {
+        "x-apifox-id": 493584039,
+        "summary": "上传并编译 Lua 脚本",
+        "security": [
+          {
+            "clientId": [],
+            "controlToken": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/298894378"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/298894374"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "clientId": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Rocos-Client-Id"
+      },
+      "controlToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Rocos-Control-Token"
+      }
+    },
+    "schemas": {
+      "298892389": {
+        "type": "object",
+        "required": [
+          "success",
+          "code",
+          "message"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {}
+          }
+        }
+      },
+      "298892390": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              }
+            }
+          },
+          "orientation": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              },
+              "w": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      "298892391": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "z": {
+            "type": "number"
+          }
+        }
+      },
+      "298892392": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "z": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "298892393": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "$ref": "#/components/schemas/298892392"
+          },
+          "orientation": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              },
+              "w": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      "298892394": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "robot_state": {
+            "type": "string"
+          }
+        }
+      },
+      "298892395": {
+        "type": "object",
+        "properties": {
+          "info_schema_version": {
+            "type": "integer",
+            "enum": [
+              2
+            ]
+          },
+          "controller": {
+            "type": "object",
+            "properties": {
+              "app_version": {
+                "type": "string"
+              },
+              "build_commit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "api_version": {
+                "type": "string"
+              },
+              "shm_abi_version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "capabilities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "app_version",
+              "build_commit",
+              "api_version",
+              "shm_abi_version",
+              "capabilities"
+            ]
+          },
+          "robot": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "placeholder",
+                  "configuration",
+                  "runtime"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "package_version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "device_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "serial_number": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "dof": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "base_link": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tip_link": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "model_digest": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^sha256:[a-f0-9]{64}$"
+              },
+              "link_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "mass_kg": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "mass_complete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "source",
+              "name",
+              "package_version",
+              "device_id",
+              "serial_number",
+              "dof",
+              "base_link",
+              "tip_link",
+              "model_digest",
+              "link_count",
+              "mass_kg",
+              "mass_complete"
+            ]
+          },
+          "master": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "placeholder",
+                  "configuration",
+                  "runtime"
+                ]
+              },
+              "backend": {
+                "type": "string",
+                "enum": [
+                  "unknown",
+                  "ecm",
+                  "igh",
+                  "mujoco"
+                ]
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sdk_version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "master_id": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "cycle_time_us": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "configured_slave_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "required": [
+              "source",
+              "backend",
+              "version",
+              "sdk_version",
+              "master_id",
+              "cycle_time_us",
+              "configured_slave_count"
+            ]
+          },
+          "slaves": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "joint_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "drive",
+                    "ft_sensor",
+                    "io",
+                    "unknown"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "placeholder",
+                    "configuration",
+                    "runtime"
+                  ]
+                },
+                "vendor_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 4294967295
+                },
+                "product_code": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 4294967295
+                },
+                "revision_number": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 4294967295
+                },
+                "serial_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "firmware_version": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "identity_source": {
+                  "type": "string",
+                  "enum": [
+                    "unknown",
+                    "configuration",
+                    "device"
+                  ]
+                },
+                "input_pdo_count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "output_pdo_count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "joint_name",
+                "role",
+                "source",
+                "vendor_id",
+                "product_code",
+                "revision_number",
+                "serial_number",
+                "firmware_version",
+                "identity_source",
+                "input_pdo_count",
+                "output_pdo_count"
+              ]
+            }
+          },
+          "slaves_complete": {
+            "type": "boolean"
+          },
+          "joint_infos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "torque_per_unit": {
+                  "type": "number"
+                },
+                "ratio": {
+                  "type": "number"
+                },
+                "unit_name": {
+                  "type": "string"
+                },
+                "zero_offset": {
+                  "type": "integer"
+                },
+                "pos_per_unit": {
+                  "type": "number"
+                },
+                "vel_per_unit": {
+                  "type": "number"
+                },
+                "load_torque_per_unit": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "pos_per_unit",
+                "vel_per_unit",
+                "torque_per_unit",
+                "load_torque_per_unit"
+              ]
+            }
+          }
+        }
+      },
+      "298892396": {
+        "type": "object",
+        "properties": {
+          "robot_state": {
+            "type": "string",
+            "enum": [
+              "IDLE",
+              "ENABLING",
+              "DISABLING",
+              "STARTING",
+              "STOPPING",
+              "PAUSING",
+              "RESUMING",
+              "RESETTING",
+              "RUNNING",
+              "PAUSED",
+              "STOPPED",
+              "SERVOING",
+              "ERROR_STATE",
+              "RCI"
+            ]
+          },
+          "work_mode": {
+            "type": "string",
+            "enum": [
+              "position",
+              "ee_admit_teach",
+              "jnt_admit_teach",
+              "jnt_imp",
+              "cart_imp"
+            ]
+          },
+          "is_enabled": {
+            "type": "boolean"
+          },
+          "is_running": {
+            "type": "boolean"
+          },
+          "control_active": {
+            "type": "boolean"
+          },
+          "motion_busy": {
+            "type": "boolean"
+          },
+          "timestamp": {
+            "type": "number"
+          },
+          "joint_states": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/298894367"
+            }
+          },
+          "flange": {
+            "$ref": "#/components/schemas/298892390"
+          },
+          "active_tool_frame_name": {
+            "type": "string"
+          },
+          "active_tool_frame": {
+            "$ref": "#/components/schemas/298892390"
+          },
+          "active_object_frame_name": {
+            "type": "string"
+          },
+          "active_object_frame": {
+            "$ref": "#/components/schemas/298892390"
+          },
+          "hw_state": {
+            "$ref": "#/components/schemas/298894368"
+          },
+          "tcp": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/298892390"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_tool_package": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/323169481"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rci": {
+            "$ref": "#/components/schemas/327620767"
+          }
+        }
+      },
+      "298892397": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "integer"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "mesh": {
+                  "type": "string"
+                },
+                "axis": {
+                  "$ref": "#/components/schemas/298892391"
+                },
+                "translate": {
+                  "$ref": "#/components/schemas/298892391"
+                },
+                "rotate": {
+                  "$ref": "#/components/schemas/298892391"
+                },
+                "translateLink": {
+                  "$ref": "#/components/schemas/298892391"
+                },
+                "rotateLink": {
+                  "$ref": "#/components/schemas/298892391"
+                }
+              }
+            }
+          }
+        }
+      },
+      "298892398": {
+        "type": "object",
+        "properties": {
+          "error_state": {
+            "type": "boolean"
+          },
+          "pose": {
+            "$ref": "#/components/schemas/298892393"
+          }
+        }
+      },
+      "298892399": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "RUNNING",
+              "COMPLETED",
+              "FAILED",
+              "STOPPED"
+            ]
+          },
+          "result": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "create_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finish_time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "298892400": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/298892389"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "task_id"
+                    ],
+                    "properties": {
+                      "task_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "result": {
+                        "type": "integer"
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ],
+                "type": "null"
+              }
+            }
+          }
+        ]
+      },
+      "298894367": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "number"
+          },
+          "velocity": {
+            "type": "number"
+          },
+          "torque": {
+            "type": "number"
+          },
+          "load_torque": {
+            "type": "number"
+          },
+          "status": {
+            "type": "integer"
+          }
+        }
+      },
+      "298894368": {
+        "type": "object",
+        "properties": {
+          "joint_num": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "integer"
+          }
+        }
+      },
+      "298894369": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/298892389"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "robot_state": {
+                    "type": "string"
+                  },
+                  "control_active": {
+                    "type": "boolean"
+                  },
+                  "motion_busy": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "298894370": {
+        "type": "object",
+        "properties": {
+          "robot_state": {
+            "type": "string"
+          },
+          "is_running": {
+            "type": "boolean"
+          },
+          "control_active": {
+            "type": "boolean"
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "task": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {}
+          }
+        }
+      },
+      "298894371": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "active": {
+            "type": "string"
+          }
+        }
+      },
+      "298894372": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "frame": {
+            "$ref": "#/components/schemas/298892390"
+          },
+          "package": {
+            "$ref": "#/components/schemas/323169481"
+          }
+        }
+      },
+      "298894373": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "tool_frames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "object_frames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "active_tool_frame": {
+            "type": "string"
+          },
+          "active_object_frame": {
+            "type": "string"
+          }
+        }
+      },
+      "298894374": {
+        "type": "object",
+        "required": [
+          "filename",
+          "source"
+        ],
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "298894375": {
+        "type": "object",
+        "required": [
+          "filename",
+          "line"
+        ],
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "298894376": {
+        "type": "object",
+        "required": [
+          "filename",
+          "line"
+        ],
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "298894377": {
+        "type": "object",
+        "required": [
+          "state",
+          "script_id",
+          "filename",
+          "line",
+          "error",
+          "motion_active",
+          "breakpoints"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "EMPTY",
+              "LOADED",
+              "RUNNING",
+              "PAUSING",
+              "PAUSED",
+              "STOPPING",
+              "COMPLETED",
+              "FAILED",
+              "STOPPED"
+            ]
+          },
+          "script_id": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error": {
+            "type": "string"
+          },
+          "motion_active": {
+            "type": "boolean"
+          },
+          "breakpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/298894376"
+            }
+          }
+        }
+      },
+      "298894378": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/298892389"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/298894377"
+              }
+            }
+          }
+        ]
+      },
+      "304036567": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "has_owner": {
+            "type": "boolean"
+          },
+          "owner_ip": {
+            "type": "string"
+          },
+          "owner_port": {
+            "type": "integer"
+          },
+          "owner_connection": {
+            "type": "string"
+          },
+          "owner_client_id": {
+            "type": "string"
+          },
+          "owner_name": {
+            "type": "string"
+          },
+          "owner_agent": {
+            "type": "string"
+          },
+          "held_for_seconds": {
+            "type": "integer"
+          },
+          "idle_seconds": {
+            "type": "integer"
+          },
+          "expires_in_seconds": {
+            "type": "integer"
+          },
+          "ttl_seconds": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "heartbeat_interval_seconds": {
+            "type": "number"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "client_id_auto": {
+            "type": "boolean"
+          }
+        }
+      },
+      "304058048": {
+        "type": "object",
+        "properties": {
+          "work_mode": {
+            "type": "string"
+          },
+          "joint_space": {
+            "type": "object",
+            "properties": {
+              "valid": {
+                "type": "boolean"
+              },
+              "stiffness": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "damping": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "cartesian_space": {
+            "type": "object",
+            "properties": {
+              "valid": {
+                "type": "boolean"
+              },
+              "translational_stiffness": {
+                "type": "number"
+              },
+              "rotational_stiffness": {
+                "type": "number"
+              },
+              "translational_damping": {
+                "type": "number"
+              },
+              "rotational_damping": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      "322317145": {
+        "type": "object",
+        "required": [
+          "scripts"
+        ],
+        "properties": {
+          "scripts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "322317146": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/298892389"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/322317145"
+              }
+            }
+          }
+        ]
+      },
+      "323121143": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "warn",
+              "error",
+              "critical"
+            ]
+          },
+          "module": {
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "timestamp",
+          "level",
+          "module",
+          "code",
+          "message"
+        ]
+      },
+      "323121144": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "server_restarted",
+              "buffer_overrun",
+              "producer_overflow"
+            ]
+          },
+          "earliest_id": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "reason",
+          "earliest_id"
+        ]
+      },
+      "323121145": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/323121143"
+            }
+          },
+          "next_id": {
+            "type": "string"
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "gap": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/323121144"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "events",
+          "next_id",
+          "has_more",
+          "gap"
+        ]
+      },
+      "323121146": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/323121145"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data"
+        ]
+      },
+      "323121147": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data"
+        ]
+      },
+      "323121148": {
+        "type": "object",
+        "properties": {
+          "mass": {
+            "type": "number",
+            "minimum": 0
+          },
+          "com": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "mass",
+          "com"
+        ]
+      },
+      "323121149": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/323121148"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "valid": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "valid"
+            ]
+          }
+        ]
+      },
+      "323121150": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/323121149"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data"
+        ]
+      },
+      "323121151": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/323121148"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data"
+        ]
+      },
+      "323121152": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data"
+        ]
+      },
+      "323159530": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "active": {
+            "type": "string"
+          },
+          "file_path": {
+            "type": "string"
+          },
+          "package_support": {
+            "type": "boolean"
+          },
+          "robot_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "names",
+          "active",
+          "file_path"
+        ]
+      },
+      "323159531": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+          },
+          "frame": {
+            "$ref": "#/components/schemas/298892390"
+          },
+          "persisted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "frame",
+          "persisted"
+        ]
+      },
+      "323159532": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "string"
+          },
+          "persisted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "active",
+          "persisted"
+        ]
+      },
+      "323159533": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "flange": {
+            "$ref": "#/components/schemas/298892390"
+          },
+          "joints": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 1
+          },
+          "timestamp": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "index",
+          "flange",
+          "joints",
+          "timestamp"
+        ]
+      },
+      "323159534": {
+        "type": "object",
+        "properties": {
+          "pose": {
+            "$ref": "#/components/schemas/298892390"
+          },
+          "error_state": {
+            "type": "boolean",
+            "const": false
+          },
+          "metrics": {
+            "type": "object",
+            "properties": {
+              "rms_error": {
+                "type": "number"
+              },
+              "max_error": {
+                "type": "number"
+              },
+              "condition_number": {
+                "type": "number"
+              },
+              "axis_angle_degrees": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "rms_error",
+              "max_error",
+              "condition_number",
+              "axis_angle_degrees"
+            ]
+          }
+        },
+        "required": [
+          "pose",
+          "error_state",
+          "metrics"
+        ]
+      },
+      "323159535": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+          },
+          "samples": {
+            "type": "array",
+            "minItems": 6,
+            "maxItems": 6,
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/323159533"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "captured": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "result": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/323159534"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "package_digest": {
+            "type": "string"
+          },
+          "package_revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "name",
+          "samples",
+          "captured",
+          "result"
+        ]
+      },
+      "323159536": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/298892389"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/323159535"
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      },
+      "323166825": {
+        "type": "object",
+        "required": [
+          "pose",
+          "reference_frame"
+        ],
+        "properties": {
+          "pose": {
+            "$ref": "#/components/schemas/298892390"
+          },
+          "reference_frame": {
+            "type": "string",
+            "const": "base"
+          }
+        }
+      },
+      "323169481": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+          },
+          "package_version": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740990
+          },
+          "urdf": {
+            "type": "string"
+          },
+          "mount": {
+            "$ref": "#/components/schemas/298892390"
+          },
+          "tcp": {
+            "$ref": "#/components/schemas/298892390"
+          },
+          "default_mount": {
+            "$ref": "#/components/schemas/298892390"
+          },
+          "default_tcp": {
+            "$ref": "#/components/schemas/298892390"
+          },
+          "calibration_yaml": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "package_version",
+          "digest",
+          "revision",
+          "urdf",
+          "mount",
+          "tcp"
+        ]
+      },
+      "323169482": {
+        "type": "object",
+        "properties": {
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/323169481"
+            }
+          },
+          "library_path": {
+            "type": "string"
+          },
+          "robot_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tools",
+          "library_path",
+          "robot_id"
+        ]
+      },
+      "325568346": {
+        "type": "object",
+        "properties": {
+          "motion_type": {
+            "type": "string",
+            "enum": [
+              "MoveJ",
+              "MoveL",
+              "MoveJ_IK",
+              "MoveL_FK"
+            ]
+          },
+          "start_joints": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "number"
+            }
+          },
+          "joints": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "number"
+            }
+          },
+          "pose": {
+            "type": "object",
+            "properties": {
+              "position": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "z": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "z"
+                ],
+                "additionalProperties": false
+              },
+              "orientation": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "z": {
+                    "type": "number"
+                  },
+                  "w": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "z",
+                  "w"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "position",
+              "orientation"
+            ],
+            "additionalProperties": false
+          },
+          "velocity": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "minimum": 0
+          },
+          "acceleration": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "minimum": 0
+          },
+          "jerk": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "minimum": 0
+          },
+          "max_points": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2000
+          }
+        },
+        "required": [
+          "motion_type",
+          "start_joints"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "motion_type": {
+                "enum": [
+                  "MoveJ",
+                  "MoveL_FK"
+                ]
+              },
+              "joints": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "required": [
+              "joints"
+            ],
+            "not": {
+              "required": [
+                "pose"
+              ]
+            },
+            "type": "object"
+          },
+          {
+            "properties": {
+              "motion_type": {
+                "enum": [
+                  "MoveL",
+                  "MoveJ_IK"
+                ]
+              },
+              "pose": {
+                "type": "object",
+                "properties": {
+                  "position": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      },
+                      "z": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "z"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "orientation": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      },
+                      "z": {
+                        "type": "number"
+                      },
+                      "w": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "z",
+                      "w"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "position",
+                  "orientation"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "pose"
+            ],
+            "not": {
+              "required": [
+                "joints"
+              ]
+            },
+            "type": "object"
+          }
+        ]
+      },
+      "325568347": {
+        "type": "object",
+        "properties": {
+          "time_from_start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "positions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "number"
+            }
+          },
+          "flange": {
+            "type": "object",
+            "properties": {
+              "position": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "z": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "z"
+                ],
+                "additionalProperties": false
+              },
+              "orientation": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "z": {
+                    "type": "number"
+                  },
+                  "w": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "z",
+                  "w"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "position",
+              "orientation"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "time_from_start",
+          "positions",
+          "flange"
+        ],
+        "additionalProperties": false
+      },
+      "325568348": {
+        "type": "object",
+        "properties": {
+          "motion_type": {
+            "type": "string",
+            "enum": [
+              "MoveJ",
+              "MoveL",
+              "MoveJ_IK",
+              "MoveL_FK"
+            ]
+          },
+          "joint_names": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "string"
+            }
+          },
+          "duration": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 120
+          },
+          "points": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2000,
+            "items": {
+              "$ref": "#/components/schemas/325568347"
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "joint_position",
+                "joint_velocity",
+                "kinematics"
+              ]
+            }
+          },
+          "collision_checked": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "execution_checked": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          }
+        },
+        "required": [
+          "motion_type",
+          "joint_names",
+          "duration",
+          "points",
+          "checks",
+          "collision_checked",
+          "execution_checked"
+        ],
+        "additionalProperties": false
+      },
+      "327620766": {
+        "type": "object",
+        "properties": {
+          "cycle": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sample_time_ns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "source_time_us": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "received_message_id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "applied_message_id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fault_code": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "array",
+            "minItems": 41,
+            "maxItems": 41,
+            "items": {
+              "type": "boolean"
+            }
+          },
+          "q": {
+            "type": "array",
+            "minItems": 10,
+            "maxItems": 10,
+            "items": {
+              "type": "number"
+            }
+          },
+          "dq": {
+            "type": "array",
+            "minItems": 10,
+            "maxItems": 10,
+            "items": {
+              "type": "number"
+            }
+          },
+          "q_d": {
+            "type": "array",
+            "minItems": 10,
+            "maxItems": 10,
+            "items": {
+              "type": "number"
+            }
+          },
+          "dq_d": {
+            "type": "array",
+            "minItems": 10,
+            "maxItems": 10,
+            "items": {
+              "type": "number"
+            }
+          },
+          "ddq_d": {
+            "type": "array",
+            "minItems": 10,
+            "maxItems": 10,
+            "items": {
+              "type": "number"
+            }
+          },
+          "q_cmd": {
+            "type": "array",
+            "minItems": 10,
+            "maxItems": 10,
+            "items": {
+              "type": "number"
+            }
+          },
+          "tau_cmd": {
+            "type": "array",
+            "minItems": 10,
+            "maxItems": 10,
+            "items": {
+              "type": "number"
+            }
+          },
+          "output_mode": {
+            "type": "integer"
+          },
+          "output_valid": {
+            "type": "boolean"
+          },
+          "control_command_success_rate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "control_cycles": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "elapsed_periods": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "cycle",
+          "sample_time_ns",
+          "source_time_us",
+          "received_message_id",
+          "applied_message_id",
+          "fault_code",
+          "errors",
+          "q",
+          "dq",
+          "q_d",
+          "dq_d",
+          "ddq_d",
+          "q_cmd",
+          "tau_cmd",
+          "output_mode",
+          "output_valid",
+          "control_command_success_rate",
+          "control_cycles",
+          "elapsed_periods"
+        ]
+      },
+      "327620767": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "closing": {
+            "type": "boolean"
+          },
+          "control_active": {
+            "type": "boolean"
+          },
+          "robot_state": {
+            "type": "string"
+          },
+          "last_control": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/327620766"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current_control": {
+            "$ref": "#/components/schemas/327620766"
+          }
+        },
+        "required": [
+          "enabled",
+          "closing",
+          "control_active",
+          "robot_state",
+          "last_control"
+        ]
+      },
+      "327620768": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/327620767"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "session_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "protocol_version": {
+                "type": "integer",
+                "enum": [
+                  2
+                ]
+              }
+            },
+            "required": [
+              "port",
+              "session_id",
+              "protocol_version"
+            ]
+          }
+        ]
+      },
+      "327620769": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "success",
+              "code",
+              "message",
+              "data"
+            ],
+            "properties": {
+              "success": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "code": {
+                "type": "integer",
+                "enum": [
+                  0
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "data": {
+                "$ref": "#/components/schemas/327620767"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "success",
+              "code",
+              "message",
+              "data"
+            ],
+            "properties": {
+              "success": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "code": {
+                "type": "integer"
+              },
+              "message": {
+                "type": "string"
+              },
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/327620767"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "327620770": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "success",
+              "code",
+              "message",
+              "data"
+            ],
+            "properties": {
+              "success": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "code": {
+                "type": "integer",
+                "enum": [
+                  0
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "data": {
+                "$ref": "#/components/schemas/327620768"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "success",
+              "code",
+              "message",
+              "data"
+            ],
+            "properties": {
+              "success": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "code": {
+                "type": "integer"
+              },
+              "message": {
+                "type": "string"
+              },
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/327620767"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

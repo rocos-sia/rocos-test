@@ -1,6 +1,6 @@
 # rocos-test
 
-在本机启动独立的 Talon 七轴 MuJoCo 仿真，验证 App v3、Viz 代理、控制权和采集链路。当前只包含前三阶段的基础用例。通过表示本次验证的链路可用，不代表运动性能或安全验收通过。
+在本机启动独立的 Talon 七轴 MuJoCo 仿真，验证 App v3、Viz 代理、控制权和采集链路。包含基础用例、覆盖矩阵、分层连续验收和浏览器联调。通过表示本次验证的链路可用，不代表运动性能或安全验收通过。
 
 ## 测试方案与执行规范
 
@@ -8,11 +8,96 @@
 - [AGENTS.md](AGENTS.md) 说明测试工程师的执行边界、记录与交付要求。
 - [控制器架构](rocos_controller_architecture.md)与[问题记录规范](ROCOS控制器自动化全流程测试问题记录规范.md)分别提供技术依据和记录模板。
 
-**正式验收需要循环验证。** 下方命令每次只执行一轮。单轮 PASS 仅作本轮记录。按[循环验收规则](ROCOS控制器自动化全流程测试方案.md#cycles)分别记录 T0、T1 的连续轮次和恢复结果。当前 CLI 不自动判定整组是否通过，重复尝试统计也不能替代循环记录。
+**正式验收需要循环验证。** 原有 `run` 每次执行一轮。单轮 PASS 仅作本轮记录。按[循环验收规则](ROCOS控制器自动化全流程测试方案.md#cycles)分别记录 T0、T1 的连续轮次和恢复结果。按计划循环请使用 `campaign`，旧批次重试与计划轮次分开记录。
+
+## 覆盖矩阵与连续验收
+
+在仓库根目录使用以下命令。`matrix` 只读本地契约快照、Lua 输入与 App 源码，输出可执行编号、预期结果和缺口。`--json` 输出逐项清单。若 HTTP 路由、Lua 注册或状态转移与基线不一致，退出码非零。HTTP 快照来源为 Apifox 项目 8387612、main 分支 8154879、模块 7912103，核对日期 2026-12-21。更换版本前重新核对在线契约。离线检查不会自动刷新契约。
+
+```bash
+python3 -m rocos_test matrix --json
+python3 -m rocos_test doctor
+python3 -m rocos_test campaign startup power lua-read --rounds 10
+# 将下行的 <T0-ID> 换成上一步输出的 campaign-... 目录名
+python3 -m rocos_test campaign t1 --rounds 10 --prerequisite '<T0-ID>'
+python3 -m rocos_test campaign lua-read --mode session --rounds 10 --no-viz
+python3 -m rocos_test campaign http-all --mode flow --rounds 1 --no-viz
+```
+
+| 入口 | 验证范围 |
+|---|---|
+| `campaign` | 默认 10 轮，`--rounds 1` 只作 SMOKE。`cold` 按计划每步冷启动，`session` 单场景保留同一 App、仿真器与 SHM，`flow` 每轮在同一栈中依次执行多项 HTTP 检查。每个 T1 场景建立新的浏览器上下文。 |
+| `http-all`、`http-read`、`http-auth` | 88 个操作每个至少一项。按方法和路径区分操作。含 57 个未持权拒绝，公开查询、控制权、预览和 RCI 关闭态检查。具体条件见 `matrix`。契约检查通过不等于写操作正向、全部参数和异常恢复均通过。 |
+| `power`、`competition`、`pause-resume`、`pause-stop`、`rci-ready`、`script-debug` | 使能与下使能、双客户端竞争、低速运动暂停后继续或停止、RCI 待命退出、脚本断点和单步。`fsm` 按顺序执行这一组。涉及运动，仅在本次私有 Talon 仿真执行。 |
+| `lua-all` | `cases/lua/` 下的 Lua 正文由 T0 上传执行。按脚本名可单独选 `lua-read`、`lua-bounds`、`lua-power`、`lua-modes`、`lua-frames`、`lua-payload`、`lua-movej`、`lua-invalid`、`lua-idle`。60 个函数有调用点。非法输入与空闲拒绝只验证反例。文件保存在本轮私有工作目录，负载用例要求冷启动。 |
+| `t1` | `ui-connect`、`ui-power`、`ui-lua` 分别需要 `startup`、`power`、`lua-read` 的 T0 结果。沿用 Viz 的 Playwright 依赖和本机 Chrome。填写连接、申请控制权、使能、编写脚本、取消和确认、检查脚本终态、下使能及断开均走真实页面。 |
+
+**结果读取。** `results/campaign-*/summary.json` 保存目标、已执行、未启动、首次异常、连续通过、最慢轮耗时和运行目录编号。`inventory.json` 固定基线，`coverage.json` 区分已检查的条件、脚本内函数、已观测状态边和连续通过的用例。新序列独立于旧 `batch` 的重试与复测账本，遇到 FAIL 或 BLOCKED 停止，保留失败轮。多条件整轮完成才推进。脚本内部循环不增加轮数。单次 `run` 的 PASS 仍然只代表该次尝试。
+
+在对应 `results/<run_id>/` 查看 `rounds.json`、每步的 `evidence.json`、脚本快照与 `analysis.json`。T1 另存页面截图、脱敏请求 `network.json` 及 `links.json`。使用本机单调时间、方法、路径、响应和请求 ID，关联关键写请求和机器人信息查询到 FSM、脚本及最近的同实例 SHM 样本。重复或缺失匹配不能算通过。App 不追踪周期性 state GET，诊断服务、WebSocket 与一般轮询不计入该关联。时间邻近只证明采样位置，运动效果仍需独立断言。
+
+## 首次准备与冻结
+
+在仓库根目录执行。联调仅支持 **Linux x86_64**，需要可访问的 `/proc`、可读写的 `/dev/shm` 以及本机回环网络。容器须允许查看本次进程和监听端口。所有受测产品仓库必须检出 **v3**，包括 App、MuJoCo 和启用时的 Viz。测试框架使用自己的开发分支。子模块按各自父仓的 gitlink 校验，允许 detached HEAD。
+
+准备 Python 3.10+、pip、venv、Git、CMake、C++17、fuser、stdbuf 和产品编译依赖。Debian/Ubuntu 可以从下面的系统包开始，具体版本以受测仓库的构建说明为准。T1 还需 Node.js（20.19+ 的 20.x 或 22.12+）、npm 和本机 Google Chrome。Viz 的锁文件提供 Playwright。
+
+```bash
+sudo apt-get install python3-pip python3-venv git psmisc coreutils build-essential cmake ninja-build \
+  libarchive-dev libssl-dev libboost-all-dev libyaml-cpp-dev libeigen3-dev libnlopt-dev liburdfdom-dev libtinyxml-dev libtinyxml2-dev
+# 首次准备。需具备对应 GitHub 仓库及子模块的读取权限
+bash scripts/bootstrap.sh --clone
+source .venv/bin/activate
+rocos-test doctor --json
+```
+
+只做 T0 时可改用 `bash scripts/bootstrap.sh --clone --no-viz`，后续体检和执行也带 `--no-viz`。已有仓库可省略 `--clone`。脚本在本仓 `.venv` 安装可编辑包，只克隆缺失的 v3 仓库，不更新已有分支，不覆盖本地配置。按需初始化 SHM、Pinocchio、pin_ik 和 Pinocchio 的 cmake 子模块，跳过未参与编译的示例模型。依次构建无窗口仿真器、App Trace / 普通版和采集器。Viz 缺少 node_modules 时运行 npm ci，`--npm-ci` 可显式重装。最后检查两种构建。可以用 `--jobs 1` 降低主目标构建并发度。脚本不启动控制器。
+
+### 选择工作区
+
+优先级为环境变量、忽略的 `config/environment.local.yaml`、受控的 [默认值](config/environment.yaml)。本地文件只需填写覆盖项，blackbox 按字段合并。路径支持 `~` 和绝对路径，仓库相对路径以本仓为准，App 构建相对路径以实际 App 为准。
+
+| 环境变量 | YAML 字段 | 默认值 |
+|---|---|---|
+| ROCOS_APP_DIR | app | ../rocos-app-v3 |
+| ROCOS_MUJOCO_DIR | simulator | ../rocos-mujoco-v3 |
+| ROCOS_VIZ_DIR | viz | ../rocos-viz |
+| ROCOS_APP_TRACE_BUILD | trace_build | build/trace |
+| ROCOS_APP_NORMAL_BUILD | normal_build | build |
+
+仅当没有显式覆盖且默认目录不是 v3 时，尝试同级标准名或带 `-v3` 后缀的 **v3** 工作区。显式选择了其他分支会阻止开测，另选 v3 目录即可。可单独克隆，例如 `git clone -b v3 --single-branch https://github.com/rocos-sia/rocos-app.git ../rocos-app-v3`。
+
+```yaml
+# config/environment.local.yaml 示例
+app: ../rocos-app
+simulator: ../rocos-mujoco-v3
+blackbox:
+  after_s: 15
+```
+
+### 体检和版本追溯
+
+`doctor` 按选定的 Trace / 普通构建检查系统、Git 分支与子模块、依赖、可执行文件、CMake 来源和开关、模型、端口、IPC、证据与报告路径。默认还会通过 Viz 的 Playwright 启动并关闭空白的无头 Chrome，不连接控制器。体检不清理端口或共享内存。仅有 WARN 返回 0，任一 FAIL 返回 1。`--json` 的 `checks` 包含 id、status、actual、expected、fix。修复建议只供准备阶段使用。启动时复用安全检查，实际总线、SHM ABI、进程归属、控制权仍要在线核实。
+
+[版本参考](config/versions.lock.yaml) 记录 v3 提交、子模块、依赖与模型摘要。相同分支的提交偏差或工作区改动会告警，主仓分支错误、子模块偏离父仓锁定提交、缓存选错源码或 Trace 开关错误均阻止启动。按实际 Git 状态、已解析路径和参数、契约、构建缓存、模型、程序、依赖版本冻结批次或序列身份。开始后不得调整输入或验收条件。
+
+### 接口契约与离线降级
+
+[脱敏 OpenAPI 快照](config/openapi-snapshot.json) 保存 82 个路径、88 个操作和 56 个模型，保留结构、鉴权、媒体类型和响应状态，省略示例、描述、默认值、脚本和服务地址。它不能替代完整业务语义。HTTP 执行清单由快照投影生成。正常测试不改快照或清单。
+
+- 无 Apifox MCP 时，直接使用快照和 [基线](config/baseline.yaml)。批次报告、运行清单及循环汇总标注 **契约来源：本地快照（未在线核对 Apifox）**。依赖缺失语义的结论单列。
+- 有权限时，用 MCP 读取项目 8387612、分支 8154879、模块 7912103 的全部 listEndpoints 和 listDataSchemas 分页。分别把合并后的 `{"items":[...]}` 保存到仓库外的私有临时目录。核实 API 版本，使用下列命令转换。CLI 不自行访问 MCP，环境变量只指向本次独立获取的当天导出，禁止用仓内快照冒充在线数据。
+- 比对状态为 ONLINE_VERIFIED、OFFLINE_SNAPSHOT 或 CONTRACT_DRIFT。差异列表保留接口和模型编号，比较命令在有差异时返回 1。独立检查可继续使用冻结基线，受影响项需核对差异。只有单独授权的维护阶段才更新快照、基线和摘要，并运行 `python3 -m rocos_test.contract --generate` 重建清单。
+
+```bash
+# PRIVATE 为已存放两份导出的私有目录
+python3 -m rocos_test.apifox "$PRIVATE/ops.json" "$PRIVATE/models.json" \
+  --branch 8154879 --version 3.0.0 > "$PRIVATE/checked.json"
+export ROCOS_APIFOX_SNAPSHOT="$PRIVATE/checked.json"
+python3 -m rocos_test.contract
+```
 
 ## 快速开始
-
-在本仓库根目录运行。默认目录布局为同级的 rocos-app-v3、rocos-mujoco 和 rocos-viz。路径、端口和故障窗口见 [环境配置](config/environment.yaml)。需要 Linux x86_64、Python 3.10+、PyYAML、git、fuser、stdbuf，以及各仓库的构建依赖。
 
 ```bash
 python3 -m rocos_test doctor
@@ -60,7 +145,7 @@ python3 -m rocos_test run trace --batch "$B" --no-viz --reason "填写前置条�
 
 - 每个用例当前仅有固定参数组 P01。按计划项统计，按实际尝试分配 E 编号。未开始的项为 NOT_RUN，已知依赖阻塞可用 block 标记，不分配执行号。实际前置检查失败时记录一次 BLOCKED。证据完整且检查通过为 PASS，已证实偏差为 FAIL，其他证据不足为 BLOCKED。运行退出码与用例结论分开，非零表示用例未通过或命令本身失败。
 - 各次使用相同的 `--no-viz` 和 `--normal` 选项。版本、工作区摘要、程序、配置、模型或环境不同需新建批次。启动后还会比对动态库和控制器版本。旧批次不会自动合并。无自动重试。重复执行必须给出 `--reason`。已确认失败需要原问题号，复测通过后等待人工确认，原记录保留。
-- 默认持久化到 `~/Documents/ROCOS测试记录/{完整版本}/{批次号}/`，可设置 `ROCOS_TEST_REPORTS` 指向独立受控目录。同一归档根目录串行写入。每次自动运行会额外复制证据，需要预留相应空间。原始文件可能含本机路径和诊断信息，仅限本地访问。
+- 批次归档优先使用 `ROCOS_TEST_REPORTS`，其次是可写的 `~/Documents/ROCOS测试记录`，再回退到 `${XDG_STATE_HOME:-~/.local/state}/rocos-test/reports`。目录下按版本和批次号分组。原始证据和 campaign 仍在本仓 `results/`。同一归档根目录串行写入。每次自动运行会额外复制证据，需要预留相应空间。原始文件可能含本机路径和诊断信息，仅限本地访问。
 - `report.md` 追加 T01 计划、T02 执行、失败时的 T03 问题、T04 证据、按需 T05 处理和 T06 复测、各截止时点的 T07 统计。以末尾总结为当前结果。`batch.json` 保存结构化记录。证据按执行号存入 `evidence/`，文件索引包含相对路径、大小、时间与 SHA-256。模型、配置和清单在 `environment/`。T08 预留 `sync.md` 和 `feishu/`，未连接或上传飞书。
 - 单次运行中断后先确认无遗留子进程，使用 `batch recover "$B"` 从本地结果补归档或补写报告，不重放动作。无最终结果的中断按证据判定。已有 `results/RUN_ID/` 通过 `batch import RUN_ID` 在临时副本上离线复核，生成独立历史批次，保留原结论和原分析。历史记录只能按当时采集字段检查。交互式 up 不自动建计划，可在收尾后导入。
 - FAIL 建立本地待定位问题，严重程度、优先级、根因和负责人留待确认。复测用原用例与 `--retest`，跨构建时改用新批次，会向原批次追加去向。关闭必须有关联的通过记录，并明确写入复核依据。以下为命令格式，使用实际编号与结论替换变量。
@@ -92,28 +177,33 @@ ROCOS_TEST_SIM=1 python3 -m unittest discover -s tests -v
 - 仅 trace 用例允许一次参数为空关节数组、错误码 1003、未产生运动的 MoveJ 拒绝。仅 heartbeat 用例允许一次断流与恢复。有有效证据的控制周期错误、驱动故障、周期超限、拒绝的状态事件和意外错误级诊断报告 FAIL。仿真子进程异常退出伴随的心跳丢失单独作为环境异常处理。两个运动用例还检查 J1 实际位置是否向目标靠近，不判定轨迹精度。
 - 新版 manifest.json 记录工作区改动摘要、程序与主要动态库 SHA-256、源模型和生效配置摘要、进程 PID 与退出状态。指纹用于核对运行版本，不包含未提交源代码副本。execution.json 独立保存启动、运行和清理异常。analyze 使用同一组验收检查，不重写原始 result.json，旧记录只能按实际存在的字段核查。
 
-## 从源码构建
+## 手工构建与依赖前缀
 
-已有可执行文件时可直接运行 doctor。变更 App 或共享内存头文件后重新构建对应目标。以下命令使用本机已有的依赖前缀，其他机器请按 App 的说明准备依赖并调整路径。
-
-```bash
-cmake -S ../rocos-mujoco -B ../rocos-mujoco/build/headless -DCMAKE_BUILD_TYPE=Release -DROCOS_MUJOCO_ENABLE_VISUALIZATION=OFF
-cmake --build ../rocos-mujoco/build/headless --target rocos_mujoco_sim --parallel 2
-cmake -S ../rocos-app-v3 -B ../rocos-app-v3/build/trace -G Ninja -DCMAKE_BUILD_TYPE=Release -DROCOS_ENABLE_TRACE=ON -DCMAKE_PREFIX_PATH="$PWD/../rocos-app/build/deps/prefix"
-cmake --build ../rocos-app-v3/build/trace --target rocosAppMain --parallel 2
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-# 首次启用 Viz 时安装前端依赖
-(cd ../rocos-viz && npm ci)
-```
-
-App 默认 `ROCOS_ENABLE_TRACE=OFF`，新增记录器不参与编译。测试构建还需 `ROCOS_TRACE_DIR` 指向新的可写目录才会开始记录，启动器自动设置。普通版本可在独立目录构建，无须删除源码。
+优先使用准备脚本。手工构建时先激活虚拟环境，按上表解析仓库路径。App 的 `cmake/build_pinocchio.sh` 从固定版本的子模块生成依赖前缀。已有兼容的 Pinocchio 3.9.0 前缀可显式设置 `ROCOS_DEPS_PREFIX`，准备脚本会复用它。手工示例使用默认构建子目录。
 
 ```bash
-cmake -S ../rocos-app-v3 -B ../rocos-app-v3/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DROCOS_ENABLE_TRACE=OFF -DCMAKE_PREFIX_PATH="$PWD/../rocos-app/build/deps/prefix"
-cmake --build ../rocos-app-v3/build --target rocosAppMain --parallel 2
-python3 -m rocos_test run startup --normal --no-viz
+ROCOS_APP_DIR=$(python3 -m rocos_test.environment)
+ROCOS_MUJOCO_DIR=$(python3 -c 'from rocos_test.environment import config; print(config()["simulator"])')
+(cd "$ROCOS_MUJOCO_DIR" && git submodule update --init third_party/rocos-shm)
+cmake -S "$ROCOS_MUJOCO_DIR" -B "$ROCOS_MUJOCO_DIR/build/headless" -DCMAKE_BUILD_TYPE=Release -DROCOS_MUJOCO_ENABLE_VISUALIZATION=OFF
+cmake --build "$ROCOS_MUJOCO_DIR/build/headless" --target rocos_mujoco_sim --parallel 2
+(cd "$ROCOS_APP_DIR" && git submodule update --init 3rdparty/rocos-shm 3rdparty/pinocchio 3rdparty/pin_ik)
+if [ -z "${ROCOS_DEPS_PREFIX:-}" ]; then
+    (cd "$ROCOS_APP_DIR" && bash cmake/build_pinocchio.sh build)
+    ROCOS_DEPS_PREFIX="$ROCOS_APP_DIR/build/deps/prefix"
+fi
+for flag in ON OFF; do
+    out="$ROCOS_APP_DIR/build"
+    if [ "$flag" = ON ]; then out="$out/trace"; fi
+    cmake -S "$ROCOS_APP_DIR" -B "$out" -DCMAKE_BUILD_TYPE=Release -DROCOS_ENABLE_TRACE="$flag" -DCMAKE_PREFIX_PATH="${ROCOS_DEPS_PREFIX}"
+    cmake --build "$out" --target rocosAppMain --parallel 2
+done
+cmake -S . -B build -DROCOS_APP="$ROCOS_APP_DIR" -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target shm_recorder
+python3 -m rocos_test doctor --normal --no-viz
 ```
+
+CMake 首次配置使用 Python 的相同解析逻辑，显式 `-DROCOS_APP` 和已有缓存优先。更换 App 后重新指定实际路径并重建采集器。普通版关闭 Trace，测试版由启动器设置独立的 `ROCOS_TRACE_DIR`。
 
 ## 查看证据
 
