@@ -67,6 +67,7 @@ def validate(run, manifest, analysis, lines):
     rounds = []
     if case == "campaign" and (run / "rounds.json").exists():
         rounds = json.loads((run / "rounds.json").read_text())
+    incident = analysis.get("expected_incident", {})
     interrupted = False
     simulator_lost = manifest.get("exits", {}).get("mujoco", 0) not in (0, -15)
     for name in ("execution", "final", "diagnostics"):
@@ -94,6 +95,11 @@ def validate(run, manifest, analysis, lines):
                 errors.append(f"Diagnostics lost: {info['gap']}")
             events = info if isinstance(info, list) else info["events"]
             expected_ids = set()
+            if "error_state" in incident:
+                from .incidents import fault_diagnostics
+                expected_ids = fault_diagnostics(events)
+                if not expected_ids:
+                    errors.append("Missing exact injected fault diagnostics")
             for step in rounds:
                 if step["scenario"]=="lua-idle" and step.get("script_state")=="COMPLETED":
                     ids = step.get("diagnostic_ids",[])
@@ -116,7 +122,7 @@ def validate(run, manifest, analysis, lines):
     if case == "heartbeat":
         if [e["kind"] for e in bus] != ["heartbeat_timeout", "heartbeat_resumed"]:
             errors.append("Expected exactly one bus timeout and recovery")
-    elif bus or analysis["samples"]["shm"]["stale"]:
+    elif "error_state" not in incident and (bus or analysis["samples"]["shm"]["stale"]):
         if case or strict:
             errors.append("Unexpected stale master or bus event")
     if not manifest["trace"]:
@@ -152,7 +158,7 @@ def validate(run, manifest, analysis, lines):
     if case == "heartbeat":
         if heartbeat != [("heartbeat_timeout", -1008), ("heartbeat_resumed", 0)]:
             errors.append("Expected exactly one App timeout and recovery")
-    elif heartbeat:
+    elif heartbeat and not ("error_state" in incident and heartbeat == [("heartbeat_timeout",-1008),("heartbeat_resumed",0)]):
         errors.append("Unexpected App heartbeat loss")
     if not summary or summary["write_error"] or summary["dropped_cycles"] or summary["dropped_events"]:
         errors.append("Trace incomplete: check writer summary")
@@ -220,7 +226,8 @@ def validate(run, manifest, analysis, lines):
         if (requests.get(rid, {}).get("path") not in ("/api/script/run", "/api/script/step")
                 or responses.get(rid, {}).get("script_id") != start["script_id"]
                 or start["script_id"] != end["script_id"] or start["mono_ns"] > end["mono_ns"]
-                or end["status"] != "completed" or end["code"] != 0 or end.get("elapsed_ns", -1) < 0):
+                or ((end["status"] != "completed" or end["code"] != 0) and incident.get("stop_request") != rid)
+                or end.get("elapsed_ns", -1) < 0):
             errors.append(f"Script {rid} {end.get('status')} code={end.get('code')}")
 
     groups = defaultdict(list)
@@ -233,7 +240,8 @@ def validate(run, manifest, analysis, lines):
         if previous and (event["from"] != previous["to"] or event["mono_ns"] < previous["mono_ns"]):
             errors.append(f"Broken FSM sequence at {event['event']}")
         previous = event
-        if not event["accepted"] or event["code"] or event["to"] == "ERROR_STATE":
+        if not event["accepted"] or ((event["code"] or event["to"] == "ERROR_STATE")
+                                     and incident.get("error_state") != event["mono_ns"]):
             failure(f"FSM {event['event']} {event['from']} -> {event['to']} code={event['code']}")
         if event["request_id"] and event["request_id"] not in requests:
             errors.append(f"FSM references unknown request {event['request_id']}")
@@ -272,7 +280,7 @@ def validate(run, manifest, analysis, lines):
         if (last.get("outcome", None if strict else outcome) != outcome
                 or outcome == "completed" and last["event"] not in ("EventSuccessed", "EventAtTarget")
                 or outcome == "stopped" and case != "up" and not any(
-                    row["scenario"] == "pause-stop" and row["start_ns"] <= first["mono_ns"]
+                    (row["scenario"] in ("pause-stop", "lua-stop", "owned-servo", "ui-jog", "ui-blur") or row["scenario"].startswith("owned-jog-")) and row["start_ns"] <= first["mono_ns"]
                     <= last["mono_ns"] <= row["end_ns"] for row in rounds)):
             errors.append(f"Motion {motion} unexpected terminal outcome {last['event']}")
         analysis["motions"].append(dict(motion_id=motion, request_id=rid, parent_id=req.get("parent_id"),

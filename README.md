@@ -17,9 +17,11 @@
 ```bash
 python3 -m rocos_test matrix --json
 python3 -m rocos_test doctor
-python3 -m rocos_test campaign startup power lua-read --rounds 10
+python3 -m rocos_test campaign t1-ready --rounds 10
 # 将下行的 <T0-ID> 换成上一步输出的 campaign-... 目录名
 python3 -m rocos_test campaign t1 --rounds 10 --prerequisite '<T0-ID>'
+python3 -m rocos_test campaign owned --rounds 10 --no-viz
+python3 -m rocos_test campaign lua-motion --rounds 10 --no-viz
 python3 -m rocos_test campaign lua-read --mode session --rounds 10 --no-viz
 python3 -m rocos_test campaign http-all --mode flow --rounds 1 --no-viz
 ```
@@ -30,7 +32,32 @@ python3 -m rocos_test campaign http-all --mode flow --rounds 1 --no-viz
 | `http-all`、`http-read`、`http-auth` | 88 个操作每个至少一项。按方法和路径区分操作。含 57 个未持权拒绝，公开查询、控制权、预览和 RCI 关闭态检查。具体条件见 `matrix`。契约检查通过不等于写操作正向、全部参数和异常恢复均通过。 |
 | `power`、`competition`、`pause-resume`、`pause-stop`、`rci-ready`、`script-debug` | 使能与下使能、双客户端竞争、低速运动暂停后继续或停止、RCI 待命退出、脚本断点和单步。`fsm` 按顺序执行这一组。涉及运动，仅在本次私有 Talon 仿真执行。 |
 | `lua-all` | `cases/lua/` 下的 Lua 正文由 T0 上传执行。按脚本名可单独选 `lua-read`、`lua-bounds`、`lua-power`、`lua-modes`、`lua-frames`、`lua-payload`、`lua-movej`、`lua-invalid`、`lua-idle`。60 个函数有调用点。非法输入与空闲拒绝只验证反例。文件保存在本轮私有工作目录，负载用例要求冷启动。 |
-| `t1` | `ui-connect`、`ui-power`、`ui-lua` 分别需要 `startup`、`power`、`lua-read` 的 T0 结果。沿用 Viz 的 Playwright 依赖和本机 Chrome。填写连接、申请控制权、使能、编写脚本、取消和确认、检查脚本终态、下使能及断开均走真实页面。 |
+| `owned` | 17 个冷启动场景，逐项验证持权写入、状态变化、运动反馈、工具包二进制内容及结果回读。保留 `http-auth` 的无权拒绝检查。 |
+| `lua-motion` | 五条轨迹与中断、停止、故障复位共八个脚本，覆盖九个正向函数。控制脚本由同一租约下的 HTTP 运动或受控仿真故障建立前态。 |
+| `t1-ready`、`t1` | 全部界面用例的 T0 前置组合与实际点击组合。支持按下表单独选项，T0 必须包含选中行的所有前置用例，启用 Viz 且基线、模式一致，轮数不得少于 T1。 |
+
+### 持权与页面回归
+
+按当前快照的请求方法和路径去重。57 个受控操作中，39 个有新增持权场景，14 个由已有的生命周期、运动与脚本流程覆盖。刚度、阻尼、拖动起停四项保留负例。查看 `matrix --json` 的 `positive_cases` 和 `gaps` 区分可执行条件与剩余边界。数量仅表示用例设计，不能代替运行结论。
+
+- 运动组可选 `owned-movel`、`owned-movel_fk`、`owned-movej_ik`、`owned-movec-center`、`owned-movec-points`，四种点动后缀为 `joint`、`cartesian`、`nullspace`、`svd`，例如 `owned-jog-joint`。另有 `owned-servo`、`owned-workmode`、`owned-script-control`。
+- 环境组可选 `owned-frames`、`owned-payload`、`owned-six-point`、`owned-packages`。每轮复制未标定设备配置，所有写入只在本轮目录内生效。六点法使用七轴 Talon 腕部几何，检查采样、求解误差、结果查询和保存后的 TCP。
+- `owned-fault-reset`、`lua-reset`、`ui-logs` 只允许在本次持有的私有仿真中执行。静止使能后短暂停挂本轮 MuJoCo 子进程，确认心跳超时、恢复和错误态，再由对应通道复位。必须匹配诊断、总线事件及完整状态序列。意外错误仍判异常。
+- 新增场景均需冷启动。正式验收按每项连续 10 轮，较短序列只用于开发检查。套件遇到失败立即停组，后续场景留为未执行。
+
+| Viz 场景 | T0 前置 | 页面与反馈判据 |
+|---|---|---|
+| `ui-connect`、`ui-reconnect` | `startup` | 建立连接和释放控制权，后者主动断开后再连接，未覆盖网络抖动 |
+| `ui-power`、`ui-lua` | 分别为 `power`、`lua-read` | 使能与下使能，编写、取消、确认及脚本完成 |
+| `ui-jog`、`ui-blur` | `owned-jog-joint` | 1% 速度点动 J1，鼠标松开或按住空格并用 Tab 移走焦点，检查停止及位移 |
+| `ui-preview` | `http-post-robot-motion-preview` | 预览 J1 到 2°，暂停预览，检查无执行命令和真实位移 |
+| `ui-trajectory` | `pause-resume` | 实际执行通道连接私有 MuJoCo，检查暂停、恢复、到位 |
+| `ui-competition` | `competition` | 两个独立上下文争用，只有第二客户端应收到 3008 |
+| `ui-tooling` | `owned-frames owned-payload` | 新建并删除工具，保存并回读负载 |
+| `ui-debug` | `script-debug` | 第六行断点，单步行号变化，恢复并确认完成 |
+| `ui-logs` | `owned-fault-reset` | 核对真实告警 -1008、页面复位和 IDLE |
+| `ui-rci` | `rci-ready` | 进入只读待命并退出，核对租约与安全收尾，不发送外部运动流 |
+| `ui-calibration`、`ui-packages` | 分别为 `owned-six-point`、`owned-packages` | 页面采集六个重复点，检查退化几何被拒绝且不能保存。正向标定由 T0 验证。工具包通过文件控件导入和下载，比较归档内容 |
 
 **结果读取。** `results/campaign-*/summary.json` 保存目标、已执行、未启动、首次异常、连续通过、最慢轮耗时和运行目录编号。`inventory.json` 固定基线，`coverage.json` 区分已检查的条件、脚本内函数、已观测状态边和连续通过的用例。新序列独立于旧 `batch` 的重试与复测账本，遇到 FAIL 或 BLOCKED 停止，保留失败轮。多条件整轮完成才推进。脚本内部循环不增加轮数。单次 `run` 的 PASS 仍然只代表该次尝试。
 

@@ -5,8 +5,10 @@ import time
 import uuid
 
 from cases import basic, extended
+from cases.owned import OWNED, NEW_LUA
 from .batch import identity, read
 from .launcher import Stack, RESULTS
+from .ui_cases import PREREQS, POWER
 from .matrix import GROUPS, UI, SCRIPTS, HTTP, FLOWS, EDGES, calls
 from .records import lines, save
 from .report import now
@@ -15,7 +17,7 @@ LEGACY = ("startup", "lua", "trace", "heartbeat")
 
 
 def expand(keys):
-    valid = set(LEGACY) | HTTP.keys() | SCRIPTS.keys() | UI.keys() | set(FLOWS)
+    valid = set(LEGACY) | HTTP.keys() | SCRIPTS.keys() | UI.keys() | set(FLOWS) | OWNED.keys()
     names = list(dict.fromkeys(k for name in keys for k in GROUPS.get(name, [name])))
     if not names or set(names) - valid:
         raise ValueError(f"Unknown scenario(s): {set(names)-valid}")
@@ -79,6 +81,15 @@ def execute_rounds(stack, args):
             else:
                 extended.execute(stack, name, row, folder)
             row["after"] = extended.idle(stack)
+            if name in UI:
+                delta=[abs(a-b) for a,b in zip(row["before"],row["after"])]
+                basic.require(len(delta)==7 and max(delta[1:])<.002, "Unexpected secondary axis motion")
+                if name in ("ui-jog","ui-blur"):
+                    basic.require(.0001<row["after"][0]-row["before"][0]<.1,"Jog excursion or direction")
+                elif name=="ui-trajectory":
+                    basic.require(abs(row["after"][0]-.034906585)<.002, "Wrong J1 endpoint")
+                else:
+                    basic.require(delta[0]<.0005, "Unexpected J1 motion")
             row["end_ns"] = time.monotonic_ns()
             row["state"] = "CHECKED"
             if len(steps) > 1:
@@ -132,14 +143,22 @@ def verify(run, analysis, live=None):
         observed = [(e["from"],e["event"],e["to"]) for e in events if within(e)]
         basic.require(all(edge in valid for edge in observed), "Unlisted FSM transition")
         states = [edge[-1] for edge in observed]
-        if case in ("power","lua-power","ui-power","ui-lua","pause-stop","pause-resume","rci-ready","lua-movej"):
+        if case in OWNED or case in NEW_LUA:
+            from .business import verify_business
+            verify_business(run,row,states,[r for r in requests if within(r)])
+        elif case=="ui-logs":
+            basic.require(states==["ENABLING","STOPPED","ERROR_STATE","RESETTING","IDLE"],
+                          f"UI alarm and recovery: {states}")
+        elif case in POWER or case in ("power","lua-power","pause-stop","pause-resume","rci-ready","lua-movej"):
             basic.require(states[:2] == ["ENABLING","STOPPED"] and states[-2:] == ["DISABLING","IDLE"],
                           f"Power sequence: {states}")
-            if case.startswith("pause-"):
+            if case.startswith("pause-") or case=="ui-trajectory":
                 middle = ["STARTING","RUNNING","PAUSING","PAUSED"]
                 middle += ["STOPPING","STOPPED"] if case=="pause-stop" else ["RESUMING","RUNNING","STOPPED"]
                 basic.require(states[2:-2] == middle, f"Pause sequence: {states}")
-            elif case == "rci-ready":
+            elif case in ("ui-jog","ui-blur"):
+                basic.require(states[2:-2]==["STARTING","RUNNING","STOPPING","STOPPED"],f"Jog sequence: {states}")
+            elif case in ("rci-ready","ui-rci"):
                 basic.require(states[2:-2] == ["RCI","STOPPED"], f"RCI sequence: {states}")
             elif case == "lua-movej":
                 basic.require(states[2:-2] == ["STARTING","RUNNING","STOPPED"]*2, f"Move sequence: {states}")
@@ -147,7 +166,7 @@ def verify(run, analysis, live=None):
                 basic.require(len(states) == 4, f"Unexpected transitions: {states}")
         else:
             basic.require(not states, f"Unexpected FSM activity: {states}")
-        if case in SCRIPTS or case in ("ui-lua","script-debug"):
+        if case in SCRIPTS or case in ("ui-lua","ui-debug","script-debug"):
             from .provenance import digest
             source = SCRIPTS.get(case, SCRIPTS["lua-read"]).name
             basic.evidence(digest(run / row["directory"] / source) == row["sha256"],
@@ -182,9 +201,11 @@ def coverage(report):
                 detail = read(evidence)
                 item["evidence"] = str(evidence.relative_to(RESULTS))
                 item["edges"] = detail.get("edges",[])
+                if case in OWNED:
+                    item["owned"]=[" ".join(op) for op in OWNED[case]]
                 if case in HTTP:
                     item["http"] = HTTP[case]["method"]+" "+HTTP[case]["path"]
-                if case in SCRIPTS or case=="ui-lua":
+                if case in SCRIPTS or case in ("ui-lua","ui-debug"):
                     item["script_assertions"] = sorted({f for _,f in detail.get("calls",[])})
                 if case in UI:
                     item["requests_linked"] = detail.get("correlated",0)
@@ -193,7 +214,7 @@ def coverage(report):
         return sorted({f for item in observations for f in item.get(key,[])})
     return dict(sequence=report["sequence"], level=report["level"], status=report["status"],
                 http_checked=sorted({i["http"] for i in observations if "http" in i}),
-                http_total=len(HTTP), lua_in_checked_scripts=unique("script_assertions"),
+                http_total=len(HTTP), owned_checked=unique("owned"), lua_in_checked_scripts=unique("script_assertions"),
                 lua_total=len({n for p in SCRIPTS.values() for _,n in calls(p)}),
                 edges_observed=sorted({" ".join(edge) for item in observations for edge in item.get("edges",[])}),
                 edges_total=len(EDGES), observations=observations,
@@ -202,6 +223,8 @@ def coverage(report):
 
 def run(args, supervise):
     names = expand(args.scenarios)
+    if args.mode != "cold" and set(names).intersection((*OWNED,*NEW_LUA)):
+        raise ValueError("Owned and Lua motion fixtures require cold isolation")
     if args.mode == "flow" and not set(names) <= HTTP.keys():
         raise ValueError("flow combines HTTP contract checks in a single isolated stack per round")
     args.flow = names
@@ -212,6 +235,8 @@ def run(args, supervise):
     if args.mode == "session" and set(names).intersection(("trace","heartbeat","lua","pause-stop",
                                                           "pause-resume","lua-payload")):
         raise ValueError("These cases require cold isolation. Use lua-movej for same-session round trips.")
+    if args.mode!="cold" and any(k in UI and k not in ("ui-connect","ui-lua","ui-power") for k in names):
+        raise ValueError("Extended Viz fixtures require cold isolation")
     if args.no_viz and any(k in UI for k in names):
         raise ValueError("T1 requires Viz")
     group = RESULTS / ("campaign-" + uuid.uuid4().hex[:12])
@@ -235,7 +260,7 @@ def run(args, supervise):
                 or prerequisite.get("level")!="T0" or prerequisite.get("sequence")!=args.prerequisite
                 or statistics(prerequisite["rows"],prerequisite["rounds"],True)["status"] != "PASS"
                 or prerequisite["rounds"] < args.rounds or prerequisite["mode"] != args.mode
-                or not {UI[k] for k in names} <= set(prerequisite["cases"])):
+                or not {v for k in names for v in PREREQS[k]} <= set(prerequisite["cases"])):
             raise ValueError("T1 requires --prerequisite campaign-ID with matching passed T0 cases, mode and build")
         report["prerequisite"] = prerequisite["sequence"]
     clean = True

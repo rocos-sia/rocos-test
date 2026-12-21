@@ -125,8 +125,16 @@ class Stack:
         files = appdir / "config"
         model = files / "robots/talon"
         app = yaml.safe_load((ROOT / "config/talon/app.yaml").read_text())
-        for key in ("robot_config", "device_config"):
-            app[key] = str(files / app[key])
+        # Frames, package overrides and default payloads are written beside device.yaml.
+        # Never give the controller a path back into a product checkout for these writes.
+        device = self.settings / app["device_config"]
+        device.parent.mkdir(parents=True)
+        (device.parent / "identification").mkdir()
+        shutil.copyfile(files / app["device_config"], device)
+        if any(yaml.safe_load(device.read_text())["calibration_files"].values()):
+            raise ValueError("Expected the uncalibrated private Talon device")
+        app["device_config"] = str(device)
+        app["robot_config"] = str(files / app["robot_config"])
         app.update(http_port=self.client.control, web_root=str(appdir / "web"))
         app["diagnostics"]["port"] = self.client.diagnostics
         period = self.cfg["period_us"]

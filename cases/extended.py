@@ -1,5 +1,5 @@
 """Live scenarios. Only the supervisor's private Stack can be targeted."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import hashlib
 import json
 import urllib.error
@@ -161,7 +161,7 @@ def lease(stack, power=False):
                 stack.wait("disable", lambda: c.state()["robot_state"] == "IDLE")
 
 
-def script(stack, case, row, folder):
+def script(stack, case, row, folder, already_owned=False):
     debug = case == "script-debug"
     path = SCRIPTS["lua-read" if debug else case]
     source = path.read_text()
@@ -173,7 +173,7 @@ def script(stack, case, row, folder):
         q = [.01] + [0]*6
         preview(c, row["before"], q)
         preview(c, q, [0]*7)
-    with lease(stack, case == "lua-movej"):
+    with nullcontext() if already_owned else lease(stack, case == "lua-movej"):
         def send(op, **args):
             return c.call("/api/script/"+op, args)
 
@@ -231,7 +231,12 @@ def script(stack, case, row, folder):
 
 def execute(stack, case, row, folder):
     c = stack.client
-    if case in HTTP:
+    from . import owned, paths
+    if case in owned.OWNED:
+        owned.execute(stack,case,row,folder)
+    elif case in owned.NEW_LUA:
+        paths.execute_lua(stack,case,row,folder)
+    elif case in HTTP:
         exchange(stack, HTTP[case], row)
     elif case in SCRIPTS or case == "script-debug":
         script(stack, case, row, folder)

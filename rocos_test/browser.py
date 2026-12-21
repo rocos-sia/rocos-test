@@ -6,6 +6,7 @@ import subprocess
 import time
 
 from cases.basic import require, evidence
+from .ui_cases import REJECTIONS, verify_links
 from .matrix import ROOT, SCRIPTS, calls
 from .provenance import digest
 from .records import frames, save
@@ -16,6 +17,12 @@ def exercise(stack, case, row, folder):
     port = stack.cfg["viz_port"]
     owner = subprocess.check_output(["fuser", "-n", "tcp", str(port)], stderr=subprocess.DEVNULL)
     evidence(owner.split() == [str(stack.children["viz"].pid).encode()], "Unexpected Viz listener")
+    if case=="ui-packages":
+        from cases.owned import example_tool
+        (folder/"fixture.zip").write_bytes(example_tool())
+    if case in REJECTIONS:
+        _,target,code=REJECTIONS[case]
+        row["reject"]=[["POST",target,code]]
     path = SCRIPTS["lua-read"]
     args = ["node", ROOT/"rocos_test/viz.cjs", stack.repos["viz"], str(port),
             str(stack.client.control), case, folder, path]
@@ -25,6 +32,10 @@ def exercise(stack, case, row, folder):
         try:
             while child.poll() is None:
                 stack.check()
+                if case=="ui-logs" and "fault_begin" not in row and (folder/"stationary.ready").exists():
+                    from cases.owned import TestClient, fault
+                    fault(TestClient(stack,row,folder))
+                    (folder/"recovered.ready").touch(exist_ok=False)
                 if time.monotonic()>deadline:
                     raise TimeoutError("Browser timed out")
                 time.sleep(.1)
@@ -40,12 +51,52 @@ def exercise(stack, case, row, folder):
         if child.returncode == 2:
             require(False, "Browser assertion failed, inspect browser.log")
         raise RuntimeError("Browser unavailable or incomplete, inspect browser.log")
-    if case == "ui-lua":
+    if case=="ui-tooling":
+        require(stack.client.call("/api/robot/load_params")["mass"]==.25 and
+                "ui_fixture" not in stack.client.call("/api/robot/tool_frames")["names"],"Tooling readback")
+    if case=="ui-packages":
+        tools=stack.client.call("/api/robot/tool_packages")["tools"]
+        require([tool["name"] for tool in tools]==["test_fixture"],"Imported package not registered")
+        from zipfile import ZipFile
+        with ZipFile(folder/"fixture.zip") as sent, ZipFile(folder/"export.zip") as saved:
+            for name in sent.namelist():
+                require(saved.read(name)==sent.read(name),"Exported tool content mismatch")
+    if case in ("ui-lua","ui-debug"):
         status = stack.client.call("/api/script/status")
         require(status["state"] == "COMPLETED", "Unexpected script terminal state")
         row.update(script_id=status["script_id"], calls=calls(path), sha256=digest(path))
         (folder/path.name).write_bytes(path.read_bytes())
     stack.wait("Viz lease released", lambda: not stack.client.call("/api/control/status")["has_owner"])
+
+
+def match_requests(network, row, commands):
+    """Resolve overlaps only when the entire assignment is unique.
+
+    Two stop requests can overlap while the renderer is processing a jog
+    release. A later singleton can disambiguate an earlier interval. Never
+    guess by request order or nearest timestamp.
+    """
+    pool={r["request_id"]:r for r in commands if r["kind"]=="request" and
+          row["start_ns"]<=r["mono_ns"]<=row["end_ns"]}
+    requests=[req for req in network["requests"]
+              if req["method"]!="GET" or req["path"]=="/api/robot/info"]
+    pending={}
+    for index,req in enumerate(requests):
+        start,end=int(req["start_ns"]),int(req.get("end_ns",0))
+        skew=0 if "client" in req else 50_000_000
+        pending[index]={rid for rid,r in pool.items() if
+                        (req["method"],req["path"])==(r["method"],r["path"]) and
+                        start-skew<=r["mono_ns"]<=end}
+    resolved={}
+    while pending:
+        index=min(pending,key=lambda i:len(pending[i]))
+        choices=pending.pop(index)
+        evidence(len(choices)==1, f"{requests[index]['path']}: {len(choices)} trace candidates")
+        rid=choices.pop()
+        resolved[index]=pool[rid]
+        for remaining in pending.values():
+            remaining.discard(rid)
+    return [(req,resolved[i]) for i,req in enumerate(requests)]
 
 
 def correlate(run, row, commands, events):
@@ -54,28 +105,21 @@ def correlate(run, row, commands, events):
     responses = {r["request_id"]:r for r in commands if r["kind"]=="response"}
     matched = set()
     links = []
-    for req in network["requests"]:
-        path = req["path"]
-        if req["method"] == "GET" and path != "/api/robot/info":
-            continue
-        start, end = int(req["start_ns"]), int(req.get("end_ns",0))
-        # Browser event delivery may trail the kernel. Reject non-unique matches.
-        candidates = [r for r in commands if r["kind"]=="request" and
-                      (r["method"],r["path"]) == (req["method"],path) and
-                      r["request_id"] not in matched and row["start_ns"] <= r["mono_ns"] <= row["end_ns"]
-                      and start-50_000_000 <= r["mono_ns"] <= end]
-        evidence(len(candidates)==1, f"{path}: {len(candidates)} trace candidates")
-        trace = candidates[0]
+    for req,trace in match_requests(network,row,commands):
+        path,end=req["path"],int(req["end_ns"])
         rid = trace["request_id"]
         res = responses[rid]
+        expected=REJECTIONS.get(row["scenario"])
+        rejected=expected and (req.get("client"),path)==expected[:2]
         evidence(res["mono_ns"] <= end and res["http_status"] == req["status"] and
-                 res.get("success") is True, f"Response mismatch: {path}")
+                 (res.get("success") is False and res.get("code")==expected[2] if rejected else
+                  res.get("success") is True), f"Response mismatch: {path}")
         if path in ("/api/script/run","/api/script/upload"):
             evidence(res.get("script_id")==row["script_id"], "UI script ID mismatch")
         if path == "/api/script/upload":
             evidence(req.get("sha256")==row["sha256"], "UI source digest mismatch")
         matched.add(rid)
-        links.append(dict(path=path, method=req["method"], request_id=rid,
+        links.append(dict(client=req.get("client"),code=res.get("code"),path=path, method=req["method"], request_id=rid,
                           start_ns=trace["mono_ns"], end_ns=res["mono_ns"],
                           script_id=res.get("script_id"), motion_id=res["motion_id"],
                           events=[e["event"] for e in events if e["request_id"]==rid]))
@@ -83,16 +127,7 @@ def correlate(run, row, commands, events):
               and r.get("method") in ("POST","DELETE","PUT","PATCH")
               and row["start_ns"] <= r["mono_ns"] <= row["end_ns"]}
     evidence(writes <= matched, "Unattributed write during T1")
-    required = {"/api/robot/info","/api/control/acquire","/api/control/release"}
-    if row["scenario"] != "ui-connect":
-        required.update(("/api/robot/enable","/api/robot/disable"))
-    if row["scenario"] == "ui-lua":
-        required.update(("/api/script/upload","/api/script/run"))
-    evidence(required <= {x["path"] for x in links}, "Incomplete UI evidence")
-    for path in required - {"/api/robot/info"}:
-        require(sum(x["path"]==path for x in links)==1, f"Duplicate UI write: {path}")
-    require(all(x["path"] in required or x["path"]=="/api/control/heartbeat" for x in links),
-            "Unexpected UI command")
+    verify_links(row["scenario"],links)
     # Keep sample ordinals and SHM instance. No timestamp interpolation across gaps.
     for stream in ("shm","control"):
         for i,(stamp,h,_) in enumerate(frames(run/"data"/(stream+".bin"),partial=True)):

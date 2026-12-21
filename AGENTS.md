@@ -65,7 +65,7 @@
 | T1 探索 | `python3 -m rocos_test up` 启动独立栈，使用实际打印地址，在同一仓库用 `python3 -m rocos_test down` 收尾。单独保存浏览器证据。up 的结论不能充当 T1 结果 |
 | 异常退出回归 | `ROCOS_TEST_SIM=1 python3 -m unittest discover -s tests -v`，仅用于本次隔离仿真，会故意中断受控进程 |
 
-通过 `matrix --json` 查条件，按 [README](README.md) 的 `campaign` 入口执行。T1 使用 `ui-connect`、`ui-power`、`ui-lua`，必须引用同基线已通过的 T0 序列。启动 Viz 和代理探测不能计入点击覆盖。现有固定 P01 用例以 [cases/basic.py](cases/basic.py) 和 [rocos_test/report.py](rocos_test/report.py) 为准。不要把方案中的拟增编号当作已实现功能。
+通过 `matrix --json` 查条件，按 [README](README.md) 的 `campaign` 入口执行。持权 HTTP 用 `owned`，Lua 运动与控制用 `lua-motion`。T1 按 `prerequisites` 选择同基线已通过的 T0 序列，全组用 `t1-ready` 后接 `t1`。新增场景只用冷启动。故障注入只允许暂停本轮已确认静止的私有 MuJoCo 子进程，恢复心跳后再复位。启动 Viz 和代理探测不能计入点击覆盖。现有固定 P01 用例以 [cases/basic.py](cases/basic.py) 和 [rocos_test/report.py](rocos_test/report.py) 为准。不要把方案中的拟增编号当作已实现功能。
 
 ## 5. 判定与交付
 

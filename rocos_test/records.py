@@ -166,11 +166,16 @@ def analyze(run, result=None):
     if result is None:
         result = {}
     result.update(samples={}, events=0, requests=0, motions_finished=0, errors=[], failures=[])
+    from .incidents import scheduled
+    expected = scheduled(run, manifest, lines)
+    result["expected_incident"] = expected
     faults = []
     seen = set()
     run_id = manifest["run_id"] if manifest.get("format", 1) >= 2 else None
     for stamp, reason in triggers(data, manifest["blackbox"]["overrun_us"], run_id):
         faults.append((stamp, reason))
+        if expected.get(reason) == stamp:
+            continue
         if reason not in seen and reason in {"cycle_error", "cycle_overrun", "drive_fault", "error_state", "lua_failure"}:
             seen.add(reason)
             message = f"Unexpected fault: {reason}"
@@ -202,6 +207,9 @@ def analyze(run, result=None):
             count += 1
             crossed += bool(flags & 1)
             duplicate += bool(flags & 2)
+            if stream=="shm" and flags & 4 and "begin" in expected and not expected["begin"]<=stamp<=expected["end"]:
+                if "Stale SHM outside injection" not in result["errors"]:
+                    result["errors"].append("Stale SHM outside injection")
             stale += bool(flags & 4)
         result["samples"][stream] = dict(count=count, repeated=duplicate, crossed=crossed, stale=stale,
                                           first_ns=first, last_ns=previous, max_interval_ns=worst_interval)

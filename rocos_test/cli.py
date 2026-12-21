@@ -316,7 +316,7 @@ def main():
             else:
                 for row in rows:
                     print(row["level"], row["object"], row.get("case") or ",".join(row.get("cases",{})),
-                          row["condition"])
+                          row["condition"], *row.get("positive_cases",[]), *row.get("prerequisites",[]))
                 print("Flows:", *matrix.FLOWS, "Groups:", *matrix.GROUPS)
                 print("Drift:", drift)
             return int(any(drift.values()))

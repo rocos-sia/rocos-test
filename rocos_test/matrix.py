@@ -1,4 +1,6 @@
 """Versioned coverage inventory. Discovery is never counted as a pass."""
+from cases.owned import OWNED, NEW_LUA
+from .ui_cases import UI, PREREQS
 import json
 import re
 from pathlib import Path
@@ -15,11 +17,11 @@ def key(op):
 
 HTTP = {key(op): op for op in CONTRACT["operations"]}
 SCRIPTS = {"lua-" + p.stem: p for p in sorted(LUA.glob("*.lua"))}
-UI = {"ui-connect": "startup", "ui-power": "power", "ui-lua": "lua-read"}
+
 FLOWS = ("power", "competition", "pause-resume", "pause-stop", "script-debug", "rci-ready")
-GROUPS = {"http-all": tuple(HTTP), "http-read": tuple(k for k,v in HTTP.items() if v["method"] == "GET"),
+GROUPS = {"owned": tuple(OWNED), "lua-motion": NEW_LUA, "http-all": tuple(HTTP), "http-read": tuple(k for k,v in HTTP.items() if v["method"] == "GET"),
           "http-auth": tuple(k for k,v in HTTP.items() if v["lease"]), "lua-all": tuple(SCRIPTS),
-          "fsm": FLOWS, "t1": tuple(UI)}
+          "t1-ready": tuple(dict.fromkeys(k for group in PREREQS.values() for k in group)), "fsm": FLOWS, "t1": tuple(UI)}
 
 
 def rejection(op):
@@ -37,14 +39,30 @@ def calls(path):
             for name in re.findall(r"\brobot\.(\w+)\s*\(", line.split("--")[0])]
 
 
+# Routes already exercised by the original end-to-end cases. A mapping
+# describes executable conditions only, never proof of acceptance.
+EXISTING = {
+    "startup": ("control/heartbeat","control/release"),
+    "power": ("robot/enable","robot/disable"),
+    "pause-resume": ("robot/movej","robot/pause","robot/resume"),
+    "pause-stop": ("robot/movej","robot/pause","robot/stop"),
+    "rci-ready": ("robot/rci/enable","robot/rci/disable"),
+    "script-debug": ("script/breakpoint/add","script/breakpoint/remove",
+                     "script/breakpoint/clear","script/step"),
+}
+
+
 def inventory():
     rows = []
     for case, op in HTTP.items():
         code, scenario = rejection(op)
+        positive = [name for name,ops in OWNED.items() if (op["method"],op["path"]) in ops]
+        positive.extend(k for k,paths in EXISTING.items() if op["method"]=="POST"
+                        and op["path"].removeprefix("/api/") in paths)
         rows.append(dict(level="T0", object=op["method"]+" "+op["path"], **op,
-                         condition=scenario, expect=code, case=case,
-                         gaps=(["持权正向", "错误身份", "状态冲突"] if op["lease"] else
-                               ["正常输入"] if code else []) + ["边界", "重复与恢复"]))
+                         condition=scenario, expect=code, case=case, positive_cases=positive,
+                         gaps=(([] if positive else ["持权正向"])+["错误身份", "状态冲突"] if op["lease"] else
+                               ["正常输入"] if code and not positive else []) + ["边界", "重复与恢复"]))
     scripts = {}
     for case, path in SCRIPTS.items():
         for line, name in calls(path):
@@ -58,11 +76,8 @@ def inventory():
         rows.append(dict(level="FSM", object=edge, pre=start, event=event, guard=guard,
                          expect=end, condition="按 Trace 事件核对前后态与触发事件"))
     for case, prerequisite in UI.items():
-        rows.append(dict(level="T1", object=case, case=case, prerequisite=prerequisite,
+        rows.append(dict(level="T1", object=case, case=case, prerequisite=prerequisite, prerequisites=PREREQS[case],
                          condition="真实操作、浏览器请求、控制器事件、SHM 与释放控制权"))
-    for task in ("点动与释放", "运动预览隔离", "轨迹与暂停恢复", "控制权冲突", "断线重连",
-                 "坐标系与负载", "程序断点及单步", "诊断与告警", "RCI 与伺服", "标定及工具包"):
-        rows.append(dict(level="T1", object=task, case=None, condition="正常、取消、异常和恢复"))
     return rows
 
 
