@@ -4,11 +4,32 @@
 
 ## 测试方案与执行规范
 
+**先按[开测前核对单](docs/preflight.md)逐项向用户报告。** 有任何疑问先确认，未答复或任何适用条件未满足时禁止开测。下方执行示例均以核对通过并获准测试为前提。核对单 A 用于启动前，B 用于私有栈启动后、首条业务动作前。
+
 - [ROCOS 控制器自动化全流程测试方案](ROCOS控制器自动化全流程测试方案.md) 定义 T0 RESTful API 测试、T1 上位机点击测试、阶段准入和验收方法。
 - [AGENTS.md](AGENTS.md) 说明测试工程师的执行边界、记录与交付要求。
 - [控制器架构](rocos_controller_architecture.md)与[问题记录规范](ROCOS控制器自动化全流程测试问题记录规范.md)分别提供技术依据和记录模板。
 
 **正式验收需要循环验证。** 原有 `run` 每次执行一轮。单轮 PASS 仅作本轮记录。按[循环验收规则](ROCOS控制器自动化全流程测试方案.md#cycles)分别记录 T0、T1 的连续轮次和恢复结果。按计划循环请使用 `campaign`，旧批次重试与计划轮次分开记录。
+
+<a id="simulation-scope"></a>
+## 当前仿真范围
+
+App 3.2.0-rc.25 的私有 MuJoCo 仿真按用户决定排除下列操作，正向、无权、错误参数、重复和恢复场景均不发送。静态核对保留，排除项不列为通过、失败、阻塞或未启动，不进入本次验收分母。换版本或恢复测试时重新确认范围。
+
+| 排除的 POST 路由 | 静态核查备注 |
+|---|---|
+| `/api/robot/stiffness` | 有阻抗参数查询和底层设置函数，未匹配到该写路由 |
+| `/api/robot/damping` | 同样未匹配。契约参数名为 `stiffness`，含义待确认 |
+| `/api/robot/drag/start` | 未匹配。保留点动测试，不推断与拖拽等价 |
+| `/api/robot/drag/stop` | 未匹配。不能用点动停止的结果代替 |
+
+原始契约有 88 个操作，含 57 个受控操作。`coverage.json` 中的 `http_total` 仍统计全部 88 项，按[汇总口径](ROCOS控制器自动化全流程测试问题记录规范.md#71-计算口径)单列仿真范围。本次仿真选取 **84 个 HTTP 操作**，其中 **53 个受控操作**。保留 GET `/api/robot/impedance` 和点动接口。四项为范围决定，未作运行时缺陷判定。
+
+**现有 CLI 不会自动过滤。** `http-all` 和 `http-auth` 仍含排除项，禁止直接用于本次仿真。开测前将下列文件与当次 `matrix --json` 的 T0 场景逐项对照，确认恰好移除上述四项、无重复或其他差异，保存清单摘要。按计划选用其中一份，后者是前者的子集。
+
+- [HTTP 全组仿真清单，84 项](docs/http-all-sim.txt)
+- [无权拒绝仿真清单，53 项](docs/http-auth-sim.txt)
 
 ## 覆盖矩阵与连续验收
 
@@ -23,7 +44,9 @@ python3 -m rocos_test campaign t1 --rounds 10 --prerequisite '<T0-ID>'
 python3 -m rocos_test campaign owned --rounds 10 --no-viz
 python3 -m rocos_test campaign lua-motion --rounds 10 --no-viz
 python3 -m rocos_test campaign lua-read --mode session --rounds 10 --no-viz
-python3 -m rocos_test campaign http-all --mode flow --rounds 1 --no-viz
+# Bash 示例，仅在完成准入后执行。单轮只作冒烟
+mapfile -t ids < docs/http-all-sim.txt
+python3 -m rocos_test campaign "${ids[@]}" --mode flow --rounds 1 --no-viz
 ```
 
 | 入口 | 验证范围 |
@@ -32,13 +55,13 @@ python3 -m rocos_test campaign http-all --mode flow --rounds 1 --no-viz
 | `http-all`、`http-read`、`http-auth` | 88 个操作每个至少一项。按方法和路径区分操作。含 57 个未持权拒绝，公开查询、控制权、预览和 RCI 关闭态检查。具体条件见 `matrix`。契约检查通过不等于写操作正向、全部参数和异常恢复均通过。 |
 | `power`、`competition`、`pause-resume`、`pause-stop`、`rci-ready`、`script-debug` | 使能与下使能、双客户端竞争、低速运动暂停后继续或停止、RCI 待命退出、脚本断点和单步。`fsm` 按顺序执行这一组。涉及运动，仅在本次私有 Talon 仿真执行。 |
 | `lua-all` | `cases/lua/` 下的 Lua 正文由 T0 上传执行。按脚本名可单独选 `lua-read`、`lua-bounds`、`lua-power`、`lua-modes`、`lua-frames`、`lua-payload`、`lua-movej`、`lua-invalid`、`lua-idle`。60 个函数有调用点。非法输入与空闲拒绝只验证反例。文件保存在本轮私有工作目录，负载用例要求冷启动。 |
-| `owned` | 17 个冷启动场景，逐项验证持权写入、状态变化、运动反馈、工具包二进制内容及结果回读。保留 `http-auth` 的无权拒绝检查。 |
+| `owned` | 17 个冷启动场景，逐项验证持权写入、状态变化、运动反馈、工具包二进制内容及结果回读。无权拒绝按本次仿真子集单独检查。 |
 | `lua-motion` | 五条轨迹与中断、停止、故障复位共八个脚本，覆盖九个正向函数。控制脚本由同一租约下的 HTTP 运动或受控仿真故障建立前态。 |
 | `t1-ready`、`t1` | 全部界面用例的 T0 前置组合与实际点击组合。支持按下表单独选项，T0 必须包含选中行的所有前置用例，启用 Viz 且基线、模式一致，轮数不得少于 T1。 |
 
 ### 持权与页面回归
 
-按当前快照的请求方法和路径去重。57 个受控操作中，39 个有新增持权场景，14 个由已有的生命周期、运动与脚本流程覆盖。刚度、阻尼、拖动起停四项保留负例。查看 `matrix --json` 的 `positive_cases` 和 `gaps` 区分可执行条件与剩余边界。数量仅表示用例设计，不能代替运行结论。
+按当前快照的请求方法和路径去重。57 个受控操作中，39 个有新增持权场景，14 个由已有的生命周期、运动与脚本流程覆盖。刚度、阻尼、拖拽起停四项仅保留原始清单，本次仿真连同负例一起排除。查看 `matrix --json` 的 `positive_cases` 和 `gaps` 区分可执行条件与剩余边界。数量仅表示用例设计，不能代替运行结论。
 
 - 运动组可选 `owned-movel`、`owned-movel_fk`、`owned-movej_ik`、`owned-movec-center`、`owned-movec-points`，四种点动后缀为 `joint`、`cartesian`、`nullspace`、`svd`，例如 `owned-jog-joint`。另有 `owned-servo`、`owned-workmode`、`owned-script-control`。
 - 环境组可选 `owned-frames`、`owned-payload`、`owned-six-point`、`owned-packages`。每轮复制未标定设备配置，所有写入只在本轮目录内生效。六点法使用七轴 Talon 腕部几何，检查采样、求解误差、结果查询和保存后的 TCP。
@@ -85,20 +108,22 @@ python3 -m rocos_test campaign <场景> --rounds 10 --retest <BUG-ID> --reason '
 
 ### 飞书 BUG 台账同步
 
-默认只做本地归档。使用有目标文档编辑权限的飞书账号，首次准备时安装并授权。已配置的账号可跳过安装和初始化。
+未授权发布时只做本地归档。开测前须确认本次归档方式。使用有目标文档编辑权限的飞书账号，首次准备时安装并授权。已配置的账号可跳过安装和初始化。
 
 ```bash
 npm install -g --prefix "$HOME/.local" @larksuite/cli@1.0.101
 export PATH="$HOME/.local/bin:$PATH"
 lark-cli config init --new --brand feishu --lang zh
-lark-cli auth login --domain docs
+lark-cli auth login --domain docs,wiki
 lark-cli auth status --verify
 ```
 
 在浏览器中分别完成应用绑定和用户授权。每个版本单独选择位置。支持登记文档、知识库或云空间文件夹，自动追加只支持已有的 `/docx/` 文档。登记链接会去掉查询参数和片段，映射只保存在本机报告根目录的 `.feishu-targets.json`。
 
 ```bash
-V=3.2.0-rc.25
+V=3.2.0-rc.25  # 替换为实际构建版本
+python3 -m rocos_test feishu "$V"                # 先查询，已有正确绑定时不要重新登记
+# 以下为按需选择的操作，禁止整段照跑
 python3 -m rocos_test feishu "$V" --prompt       # 登记链接
 python3 -m rocos_test feishu "$V" --preview      # 仅本地预览该版本全部条目
 python3 -m rocos_test feishu "$V" --enable-auto  # 开启后立即补录，后续自动追加
@@ -106,6 +131,8 @@ python3 -m rocos_test feishu "$V"                # 查询目标、开关及最�
 python3 -m rocos_test feishu "$V" --sync         # 单次核对及补录，不改变开关
 ```
 
+- 本次 `3.2.0-rc.25` 已在准备主机用用户身份核对读写权限并开启自动同步。初次预览、同步和重复同步均为 0 条，首次实际追加后仍要核验回执。私有映射随报告根目录保存，不随 Git 分发。换机、换用户或换目录时重新核对。
+- 对知识库链接，先用 `lark-cli wiki +node-get --node-token "$WIKI_URL" --as user --format json` 确认节点及 `obj_type=docx`。用同租户下的 `/docx/<obj_token>` 核对文档 ID、标题、全文和版本，用 `lark-cli drive permission.members auth --token "$DOC_TOKEN" --type docx --action edit --as user` 确认当前用户有编辑权限。绑定解析后的文档，勿把节点 ID 当作文档 ID。只在本机操作，勿提交链接、身份或回执。
 - `--enable-auto` 绑定当前版本和文档。更换目标、`--clear` 或 `--disable-auto` 会关闭该绑定。开启后，正式批次归档、历史导入、处理和复测在本地保存完成后触发同步。跨版本复测追加到 BUG 首见版本的文档。查询台账不会触发写入。
 - 遵循[问题记录规范](ROCOS控制器自动化全流程测试问题记录规范.md)。按 BUG 关联批次同步 T01 计划、T02 执行和循环批次 T07 总结。首次分开追加 T03 主单和 T04 关键证据。同类现象沿用原 BUG 编号，追加 T02、T04、T05 差异。处理写 T05，实际复测写 T06。每条使用独立 REC 编号，旧摘要按回执核对后保留并补充。上传状态、分类、负责人、优先级、严重度和可公开的结构化摘要。`batch issue` 的 `--note` 保留在本地，可用 `--public-note` 单独提供已脱敏的 64 字以内摘要。原始日志、脚本、附件和未识别的错误正文留在本地。
 - 从飞书读取全文并校验文档 ID 和版本。逐条预览后仅在文末追加，回读正文核对。遇到已有同号异文、重复条目或已验证内容被删除时停止，禁止自动覆盖。批次下 `feishu/` 保存脱敏条目，`sync.md` 追加 T08 记录，报告根目录的 `.feishu-status.json` 记录最近一次结果。
@@ -113,7 +140,7 @@ python3 -m rocos_test feishu "$V" --sync         # 单次核对及补录，不�
 
 ## 首次准备与冻结
 
-在仓库根目录执行。联调仅支持 **Linux x86_64**，需要可访问的 `/proc`、可读写的 `/dev/shm` 以及本机回环网络。容器须允许查看本次进程和监听端口。所有受测产品仓库必须检出 **v3**，包括 App、MuJoCo 和启用时的 Viz。测试框架使用自己的开发分支。子模块按各自父仓的 gitlink 校验，允许 detached HEAD。
+在仓库根目录执行。联调仅支持 **Linux x86_64**，需要可访问的 `/proc`、可读写的 `/dev/shm` 以及本机回环网络。容器须允许查看本次进程和监听端口。App、MuJoCo 和启用时的 Viz 必须检出 **v3**。ECM、IgH 对照 v3，公共 SHM 与资源库对照 main。测试框架使用自己的开发分支。子模块按各自父仓的 gitlink 校验，允许 detached HEAD。
 
 准备 Python 3.10+、pip、venv、Git、CMake、C++17、fuser、stdbuf 和产品编译依赖。Debian/Ubuntu 可以从下面的系统包开始，具体版本以受测仓库的构建说明为准。T1 还需 Node.js（20.19+ 的 20.x 或 22.12+）、npm 和本机 Google Chrome。Viz 的锁文件提供 Playwright。
 
@@ -128,14 +155,16 @@ rocos-test doctor --json
 
 只做 T0 时可改用 `bash scripts/bootstrap.sh --clone --no-viz`，后续体检和执行也带 `--no-viz`。已有仓库可省略 `--clone`。脚本在本仓 `.venv` 安装可编辑包，只克隆缺失的 v3 仓库，不更新已有分支，不覆盖本地配置。按需初始化 SHM、Pinocchio、pin_ik 和 Pinocchio 的 cmake 子模块，跳过未参与编译的示例模型。依次构建无窗口仿真器、App Trace / 普通版和采集器。Viz 缺少 node_modules 时运行 npm ci，`--npm-ci` 可显式重装。最后检查两种构建。可以用 `--jobs 1` 降低主目标构建并发度。脚本不启动控制器。
 
+**本地基线的复现限制。** MuJoCo `8f22691` 为本机 v3 在 `c6c0f14` 上的未推送提交，将 SHM 从 `87c436c` 升至 `14618b7`。App 与 MuJoCo 的 gitlink 均为 `14618b7`。仅克隆远端或运行 bootstrap 不保证复现。缺少提交或出现新版本时先报告差异并确认，不能只检查分支名。
+
 ### 选择工作区
 
 优先级为环境变量、忽略的 `config/environment.local.yaml`、受控的 [默认值](config/environment.yaml)。本地文件只需填写覆盖项，blackbox 按字段合并。路径支持 `~` 和绝对路径，仓库相对路径以本仓为准，App 构建相对路径以实际 App 为准。
 
 | 环境变量 | YAML 字段 | 默认值 |
 |---|---|---|
-| ROCOS_APP_DIR | app | ../rocos-app-v3 |
-| ROCOS_MUJOCO_DIR | simulator | ../rocos-mujoco-v3 |
+| ROCOS_APP_DIR | app | ../rocos-app |
+| ROCOS_MUJOCO_DIR | simulator | ../rocos-mujoco |
 | ROCOS_VIZ_DIR | viz | ../rocos-viz |
 | ROCOS_APP_TRACE_BUILD | trace_build | build/trace |
 | ROCOS_APP_NORMAL_BUILD | normal_build | build |
@@ -162,7 +191,7 @@ blackbox:
 
 - 无 Apifox MCP 时，直接使用快照和 [基线](config/baseline.yaml)。批次报告、运行清单及循环汇总标注 **契约来源：本地快照（未在线核对 Apifox）**。依赖缺失语义的结论单列。
 - 有权限时，用 MCP 读取项目 8387612、分支 8154879、模块 7912103 的全部 listEndpoints 和 listDataSchemas 分页。分别把合并后的 `{"items":[...]}` 保存到仓库外的私有临时目录。核实 API 版本，使用下列命令转换。CLI 不自行访问 MCP，环境变量只指向本次独立获取的当天导出，禁止用仓内快照冒充在线数据。
-- 比对状态为 ONLINE_VERIFIED、OFFLINE_SNAPSHOT 或 CONTRACT_DRIFT。差异列表保留接口和模型编号，比较命令在有差异时返回 1。独立检查可继续使用冻结基线，受影响项需核对差异。只有单独授权的维护阶段才更新快照、基线和摘要，并运行 `python3 -m rocos_test.contract --generate` 重建清单。
+- 比对状态为 ONLINE_VERIFIED、OFFLINE_SNAPSHOT 或 CONTRACT_DRIFT。差异列表保留接口和模型编号，比较命令在有差异时返回 1。离线或有未解释差异时只做准备核查，先确认可用依据与范围。只有单独授权的维护阶段才更新快照、基线和摘要，并运行 `python3 -m rocos_test.contract --generate` 重建清单。
 
 ```bash
 # PRIVATE 为已存放两份导出的私有目录
@@ -173,6 +202,8 @@ python3 -m rocos_test.contract
 ```
 
 ## 快速开始
+
+以下为独立入口。先完成[逐项核对](docs/preflight.md)，再按获准范围选用，禁止整段运行。
 
 ```bash
 python3 -m rocos_test doctor

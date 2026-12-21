@@ -84,7 +84,7 @@ flowchart TB
 
 | 仓库 | 主要产物与责任 | 从哪里读起 |
 |---|---|---|
-| `rocos-app` | C++17。`rocosAppMain` 装配进程，`librobot.so` 承载 Robot、算法、硬件适配和服务，`liblogger.so` 承载日志与诊断。另有外部客户端库。 | [入口](../src/rocosAppMain.cpp) → [配置](../src/app_config.cpp) → [Robot](../src/robot.cpp) → [Executor](../src/executor.cpp) → [Hardware](../src/hardware.cpp) |
+| `rocos-app` | C++17。`rocosAppMain` 装配进程，`librobot.so` 承载 Robot、算法、硬件适配和服务，`liblogger.so` 承载日志与诊断。另有外部客户端库。 | [入口](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/rocosAppMain.cpp) → [配置](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/app_config.cpp) → [Robot](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/robot.cpp) → [Executor](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/executor.cpp) → [Hardware](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/hardware.cpp) |
 | `rocos-ecm` | C++11。`rocos_ecm` 使用 Acontis EC-Master、链路层和 ENI 配置真实 EtherCAT 总线，向 SHM 发布状态及过程映像。 | `Main/Common/Linux/EcDemoMain.cpp` → `Main/Common/EcConfig.cpp` → `Main/ECM/EcDemoApp.cpp`、`EcShmV2.cpp` |
 | `rocos-igh` | C++17。`rocos_igh_master` 使用 IgH `ecrt` 接口，完成从站配置、PDO 验证、实时收发、诊断与 SHM 发布。 | `src/main.cpp` → `src/ethercat_master.cpp` → `src/cyclic_task.cpp` |
 | `rocos-shm` | C++11 头文件库 `rocos::shm`。定义固定布局、读写边界、生命周期、同步、命令邮箱。可选独立 C++17 Web 监视工具。 | `include/rocos_shm/{abi,access,shared_memory_config}.hpp`、`tools/shm_web/` |
@@ -115,7 +115,7 @@ flowchart TB
 
 ### 2.1 进程启动和退出
 
-按 [`rocosAppMain.cpp`](../src/rocosAppMain.cpp)、[`Robot::Robot`](../src/robot.cpp) 和 [`Hardware::Hardware`](../src/hardware.cpp) 的执行顺序阅读。
+按 [`rocosAppMain.cpp`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/rocosAppMain.cpp)、[`Robot::Robot`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/robot.cpp) 和 [`Hardware::Hardware`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/hardware.cpp) 的执行顺序阅读。
 
 1. gflags 解析 `--config`，省略时读取 `/opt/rocos/config/app.yaml`。当前入口没有 `--sim`、`--urdf`、`--base` 或 `--tip`，通过 YAML 选择后端和运动链。`AppConfig::load` 组合配置，显式 HTTP 参数再覆盖，用最终值验证。初始化日志并检查资源目录。组合配置还会创建模型并验证关节绑定。
 2. 指定 `--check_config` 或 `--export_config` 时，完成检查和可选导出即退出。这条路径会配置日志，可能创建目录及日志文件，不连接后端。
@@ -230,9 +230,9 @@ sequenceDiagram
 | `zero_force_drag` | `ZeroForceDragController`，CST | 使用已知负载可跳过辨识。缺负载且未配置辨识位形时会初始化失败，当前 Robot 未提供默认位形列表 |
 | `ee_admit_teach` | 入口明确拒绝 | 不列为可用工作模式 |
 
-[`Model`](../src/model.cpp) 从 URDF 的 `base_link` 到 `tip_link` 构造运动链，处理固定、旋转、连续和移动关节，保留相关惯性与有驱动的 mimic 旁支。Pinocchio 提供 FK、雅可比、逆动力学 RNEA 和普通正动力学 ABA 等。普通 IK 调用 `PIN_IK::CartToJnt`，有 mimic 时走 `solveCoupled` 的独立坐标迭代。输入轴序、目标参考系、种子、关节限位和结果 FK 都值得核查。
+[`Model`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/model.cpp) 从 URDF 的 `base_link` 到 `tip_link` 构造运动链，处理固定、旋转、连续和移动关节，保留相关惯性与有驱动的 mimic 旁支。Pinocchio 提供 FK、雅可比、逆动力学 RNEA 和普通正动力学 ABA 等。普通 IK 调用 `PIN_IK::CartToJnt`，有 mimic 时走 `solveCoupled` 的独立坐标迭代。输入轴序、目标参考系、种子、关节限位和结果 FK 都值得核查。
 
-**实现边界**　`VirtualWallGuard` 编入库，示例入口为 [`VirtualWallMain.cpp`](../src/VirtualWallMain.cpp)。当前默认 Robot 没有把它接入所有运动，不能据此承诺虚拟墙、工具或全臂碰撞保护。反馈有效性检查也不能替代独立的现场保护。
+**实现边界**　`VirtualWallGuard` 编入库，示例入口为 [`VirtualWallMain.cpp`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/VirtualWallMain.cpp)。当前默认 Robot 没有把它接入所有运动，不能据此承诺虚拟墙、工具或全臂碰撞保护。反馈有效性检查也不能替代独立的现场保护。
 
 <a id="clients"></a>
 ## 3. 控制入口、会话和通信
@@ -241,15 +241,15 @@ sequenceDiagram
 |---|---|---|
 | 控制和静态网站 | TCP 8080，HTTP/JSON 和文件 | `RobotHttpServer`，Viz、HTTP 客户端、`librocos`。控制请求进入 Robot |
 | 诊断 | TCP 8082，HTTP、SSE、文件 | `DiagnosticsHttpServer`，独立监听。日志查询和告警订阅不占用控制服务的监听端口 |
-| 伺服 | UDP 8081，可在启动会话时选择 | `MoveServo` 在会话内打开。二进制格式见 [`servo_type.hpp`](../src/servo_type.hpp)，高频参考不走 Viz 状态轮询 |
+| 伺服 | UDP 8081，可在启动会话时选择 | `MoveServo` 在会话内打开。二进制格式见 [`servo_type.hpp`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/servo_type.hpp)，高频参考不走 Viz 状态轮询 |
 | 同机过程数据 | POSIX SHM 与命名信号量 | Hardware 和后端，无 TCP 端口。只读工具可旁路观察 |
 | 现场 EtherCAT | 专用网卡 | ECM 或 IgH 与从站交换 PDO，按配置和能力执行非周期操作 |
 
 ### 3.1 普通控制、脚本与外控的所有权
 
-1. **普通控制**　[`RobotHttpServer`](../src/robot_http_server.cpp) 管理单一持有者，按 token、客户端标识和单调时钟检查租约。当前源配置空闲 TTL 为 300 秒。持权校验及心跳可续期，不能用普通状态读取代替心跳。平时区分控制请求被拒、规划失败、执行中止和通信超时。
+1. **普通控制**　[`RobotHttpServer`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/robot_http_server.cpp) 管理单一持有者，按 token、客户端标识和单调时钟检查租约。当前源配置空闲 TTL 为 300 秒。持权校验及心跳可续期，不能用普通状态读取代替心跳。平时区分控制请求被拒、规划失败、执行中止和通信超时。
 2. **租约失效**　服务端在请求路径检查及清理过期持有者。普通伺服会话另有有效期。释放、过期及接管的处理分支不同，不能依靠浏览器关闭来停止已受理的运动或脚本。调试分支与专用停止操作也存在不同的鉴权路径。部署时将控制、诊断和伺服限制在受控网络中。
-3. **Lua**　[`LuaScriptEngine`](../src/lua_script_engine.cpp) 使用 sol2 和受限的 Lua 环境。`LoadFile` 从配置的脚本根目录读取，`LoadSource` 重建环境并编译到内存，本身不把源文件写进脚本目录。`Run` 从 Loaded 启动工作线程，`Step` 可从 Loaded 或 Paused 单步，钩子支持暂停、停止和调试。脚本的 `robot` 绑定使用同一个 Robot，关节序号从 1 开始。运动封装通常在工作线程调用 `WaitMove`，其内部没有总超时时限。脚本可使能和运动，加载与运行分开操作。
+3. **Lua**　[`LuaScriptEngine`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/lua_script_engine.cpp) 使用 sol2 和受限的 Lua 环境。`LoadFile` 从配置的脚本根目录读取，`LoadSource` 重建环境并编译到内存，本身不把源文件写进脚本目录。`Run` 从 Loaded 启动工作线程，`Step` 可从 Loaded 或 Paused 单步，钩子支持暂停、停止和调试。脚本的 `robot` 绑定使用同一个 Robot，关节序号从 1 开始。运动封装通常在工作线程调用 `WaitMove`，其内部没有总超时时限。脚本可使能和运动，加载与运行分开操作。
 4. **RCI**　`Robot::EnableRci` 要求已使能、`STOPPED`、没有活动脚本。开启后保持参考并屏蔽普通运动、脚本运行及模式切换。`StartRciControl` 一次只接受一个会话。正常结束可回 `RCI`，`DisableRci` 才关闭外控并回 `STOPPED`，有会话时先进入停止流程。停止会话、关闭 RCI 和下使能需分别确认。
 5. **不同的持权层**　普通伺服启动依赖普通租约。当前实现中 RCI 开关使用控制权，开启后的专用会话启动、停止不再检查普通租约。接管分支会请求关闭 RCI，普通释放或过期不替代关闭 RCI。Viz 进入外控后会释放普通租约。不要仅凭没有普通持有者判断可以接管，先看 `GetRciStatus`、`IsMotionBusy` 和脚本状态。
 
@@ -258,10 +258,10 @@ sequenceDiagram
 - `Robot::StartServo` 冻结当前 TCP 偏置并创建 `MoveServo`。协议版本为 2，使用紧凑二进制结构和 16 字节会话 ID，`MAX_DOF=10` 是这套伺服报文的容量，不是 SHM 从站数。笛卡尔目标为行主序 4×4 TCP 变换，转换到法兰目标后求 IK。
 - 接收线程校验长度、版本和会话。RCI 还约束启动请求来源 IPv4，首个有效正序号绑定发送端地址和端口。序号 0 用于查询，不算新指令。首点单独保存并校验起始状态，随后按周期取最新有效命令，重复和倒序包不作为新目标。
 - `ServoSignalProcessor` 处理滤波、参考约束与制动。`Executor::Update` 结束时调用 `CompleteCycle` 发布周期结果。收到数据包、控制周期采用命令和驱动实际到达分别需要证据。`MoveServo` 不支持普通轨迹的暂停与恢复。
-- [`ServoSettings`](../src/servo_settings.hpp) 默认低通与速率限制开启、截止频率 100 Hz、首条命令等待 1000 ms、连续缺帧触发阈值 20 周期。通信质量按最近最多 100 次控制周期是否取得新命令计数。满窗低于 0.90 且持续达到 100 个低质量周期会触发守护。突发包不会抵扣后续缺帧。配置读取见 `servo_settings_yaml.hpp`。
+- [`ServoSettings`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/servo_settings.hpp) 默认低通与速率限制开启、截止频率 100 Hz、首条命令等待 1000 ms、连续缺帧触发阈值 20 周期。通信质量按最近最多 100 次控制周期是否取得新命令计数。满窗低于 0.90 且持续达到 100 个低质量周期会触发守护。突发包不会抵扣后续缺帧。配置读取见 `servo_settings_yaml.hpp`。
 - 区分串流质量、控制线程进度、后端周期等待和硬件反馈新鲜度。它们有不同的计时点和处理路径。通信异常能受控制动时进入 `beginStop/processStop`，非法首点或反馈错误可直接失败。关闭通信质量检查不会消除其他保护。
 
-**外部 C++ 客户端**　[`librocos/src/robot.cpp`](../librocos/src/robot.cpp) 中 `readOnce/read` 经 HTTP 读取状态，`read` 默认轮询间隔 20 ms。`control` 目前走位置模式的 `JointPositions`，调用方须事先完成使能和 RCI 准备。客户端先用查询帧取得保持参考，再由新的 UDP 状态驱动回调，首次周期参数为零，随后按采样时间差计算。`MotionFinished` 后等待命令采用确认，停止并检查会话退出。不要把库示例当作离线测试执行。
+**外部 C++ 客户端**　[`librocos/src/robot.cpp`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/librocos/src/robot.cpp) 中 `readOnce/read` 经 HTTP 读取状态，`read` 默认轮询间隔 20 ms。`control` 目前走位置模式的 `JointPositions`，调用方须事先完成使能和 RCI 准备。客户端先用查询帧取得保持参考，再由新的 UDP 状态驱动回调，首次周期参数为零，随后按采样时间差计算。`MotionFinished` 后等待命令采用确认，停止并检查会话退出。不要把库示例当作离线测试执行。
 
 <a id="api-check"></a>
 ### 3.3 在线接口核对与已知差异
@@ -277,8 +277,8 @@ sequenceDiagram
 
 | 接口 | Apifox 在线定义 | 本次代码基线与处理建议 |
 |---|---|---|
-| `POST /api/robot/reset` | 故障复位后进入 `STOPPED` 或 `IDLE` 都算成功 | [`Robot::ResetFault`](../src/robot.cpp) 仅在下使能、`position` 模式的 `IDLE` 返回成功。[`handleReset`](../src/robot_http_server.cpp) 成功消息仍写着 `STOPPED`。检查 `data.robot_state`、`data.enabled` 并复查实际状态，不能按消息文本判断可运动 |
-| `POST /api/robot/servo/start` | 普通伺服 UDP 绑定 `127.0.0.1` | [`MoveServo::Reset`](../src/move_servo.cpp) 对普通伺服和 RCI 均绑定 `INADDR_ANY`。普通会话仍校验会话 ID，但没有预设 HTTP 来源 IP。部署时单独核对 UDP 可达范围，不能根据 HTTP 回环地址推断 UDP 仅限本机 |
+| `POST /api/robot/reset` | 故障复位后进入 `STOPPED` 或 `IDLE` 都算成功 | [`Robot::ResetFault`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/robot.cpp) 仅在下使能、`position` 模式的 `IDLE` 返回成功。[`handleReset`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/robot_http_server.cpp) 成功消息仍写着 `STOPPED`。检查 `data.robot_state`、`data.enabled` 并复查实际状态，不能按消息文本判断可运动 |
+| `POST /api/robot/servo/start` | 普通伺服 UDP 绑定 `127.0.0.1` | [`MoveServo::Reset`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/move_servo.cpp) 对普通伺服和 RCI 均绑定 `INADDR_ANY`。普通会话仍校验会话 ID，但没有预设 HTTP 来源 IP。部署时单独核对 UDP 可达范围，不能根据 HTTP 回环地址推断 UDP 仅限本机 |
 
 <a id="shm"></a>
 ## 4. rocos-shm 的跨进程约定
@@ -351,7 +351,7 @@ sequenceDiagram
 
 ### 6.1 默认 Talon 入口
 
-以下路径相对 App。先读 [`config/app.yaml`](../config/app.yaml)，接着按选择器打开文件。当前 [`user.yaml`](../config/user.yaml) 是空映射。控制与诊断服务的源码配置均监听 `0.0.0.0`，本机调试可按第 9 节将两者分别改为回环地址。直接启动默认入口会尝试连接 **ECM、ID 0、周期 1000 µs** 所描述的后端，不会启动仿真。
+以下路径相对 App。先读 [`config/app.yaml`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/config/app.yaml)，接着按选择器打开文件。当前 [`user.yaml`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/config/user.yaml) 是空映射。控制与诊断服务的源码配置均监听 `0.0.0.0`，本机调试可按第 9 节将两者分别改为回环地址。直接启动默认入口会尝试连接 **ECM、ID 0、周期 1000 µs** 所描述的后端，不会启动仿真。
 
 ```text
 config/app.yaml                       schema_version: 1
@@ -372,7 +372,7 @@ config/app.yaml                       schema_version: 1
 
 ### 6.2 组合顺序与覆盖规则
 
-依据 [`AppConfig::load`](../src/app_config.cpp) 及 [`config/README.md`](../config/README.md)。重点查看 `softwareKeys`、`robotKeys`、`deviceKeys`、`masterConfig`、`hardwareConfig`、`calibrationContext` 和 `validateResources`。
+依据 [`AppConfig::load`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/app_config.cpp) 及 [`config/README.md`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/config/README.md)。重点查看 `softwareKeys`、`robotKeys`、`deviceKeys`、`masterConfig`、`hardwareConfig`、`calibrationContext` 和 `validateResources`。
 
 | 层 | 负责什么 | 典型误用 |
 |---|---|---|
@@ -402,7 +402,7 @@ config/app.yaml                       schema_version: 1
 
 ### 6.4 从一根轴追到一个 PDO
 
-以 [Talon `joint_1`](../config/robots/talon/hardware.yaml) 为例。`Model::GetJointNames` 给出模型轴序，`JointBinding` 按 `joint_name` 把模型索引 0 绑定到 `drive.id=0`。`Hardware::buildPDOCache` 在 SHM `slaves[0]` 中按方向与精确短名查找变量，构造类型化的 [`PdoEntry`](../src/pdo_entry.hpp)。循环中按缓存索引访问。以下是该组配置与消费端的例子，不是所有设备的固定字典。
+以 [Talon `joint_1`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/config/robots/talon/hardware.yaml) 为例。`Model::GetJointNames` 给出模型轴序，`JointBinding` 按 `joint_name` 把模型索引 0 绑定到 `drive.id=0`。`Hardware::buildPDOCache` 在 SHM `slaves[0]` 中按方向与精确短名查找变量，构造类型化的 [`PdoEntry`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/pdo_entry.hpp)。循环中按缓存索引访问。以下是该组配置与消费端的例子，不是所有设备的固定字典。
 
 | 方向 | 配置字段或固定查找名 | Talon 名称 | App 类型 |
 |---|---|---|---|
@@ -414,7 +414,7 @@ config/app.yaml                       schema_version: 1
 | OUT | `control_word`、`mode_of_operation` | `Control word`、`Mode of operation` | `uint16_t`、`int8_t` |
 | OUT | `target_position`、`target_velocity`、`target_torque` | `Target Position`、`Target Velocity`、`Target Torque` | `int32_t`、`int32_t`、`int16_t` |
 
-**单位换算**　旋转关节位置为 rad，移动关节为 m，速度按相应单位每秒。以 [`hardware.cpp`](../src/hardware.cpp) 中的 `cntToUnit`、`unitToCnt`、`GetJointVelocity`、`GetJointTorque`、`GetJointLoadTorque` 为准。
+**单位换算**　旋转关节位置为 rad，移动关节为 m，速度按相应单位每秒。以 [`hardware.cpp`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/hardware.cpp) 中的 `cntToUnit`、`unitToCnt`、`GetJointVelocity`、`GetJointTorque`、`GetJointLoadTorque` 为准。
 
 ```text
 位置       q   = (raw_pos - offset_pos_cnt) / (pos_per_unit × ratio)
@@ -433,7 +433,7 @@ config/app.yaml                       schema_version: 1
 - `joint_zero` 结果按关节名覆盖 `offset_pos_cnt`。`payload` 提供质量和质心。`tool_tcp` 标定在工具包与用户工具差量之后生效。`device.calibration` 参数差量需要对应的结果文件。检查设备、型号、匹配的工具与安装上下文。当前 `kinematics`、`dynamics` 的非空 NPZ 引用会被拒绝，关节阻抗的 `impedance_config` 是另一条加载路径。
 - 显式无工具时 `tool_install`、负载和工具 TCP 文件引用都应为空，附加载荷取零。选择工具但没有负载标定时不能假设存在已知负载。切换工具和更新负载是分开的操作。
 - 组合启动通过 `FrameRegistry::initializePackage` 初始化所选工具，不能依赖 legacy 路径自动回读设备目录的 `frames.yaml`。`GetTcpPose` 空名称用活动工具，无工具时为法兰。`Robot::MoveL` 的显式工具名会触发目标转法兰，空工具名按法兰处理。TOOL 点动使用活动 TCP，伺服启动时冻结偏置。
-- 修改工具状态前确认不在 RCI 且处于 `IDLE` 或 `STOPPED`。六点标定的前四点估计 TCP，后两点确定方向，姿态、误差和退化检查见 [`tool_calibration.cpp`](../src/tool_calibration.cpp)。计算结果、保存、激活与下一次启动选择分别验证。
+- 修改工具状态前确认不在 RCI 且处于 `IDLE` 或 `STOPPED`。六点标定的前四点估计 TCP，后两点确定方向，姿态、误差和退化检查见 [`tool_calibration.cpp`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/tool_calibration.cpp)。计算结果、保存、激活与下一次启动选择分别验证。
 
 <a id="resources"></a>
 ## 7. 从 rocos-resources 复用机器人资源
@@ -708,7 +708,7 @@ ROBOT_HOST=127.0.0.1 ROBOT_PORT=8080 DIAGNOSTICS_PORT=8082 VITE_PORT=5173 npm ru
 | 模型与姿态 | `src/core/ControllerModelCache.ts`、`UrdfMeshLoader.ts`、`src/scene/RobotModel.tsx`。经 App 取得活动 URDF 与网格，按关节名更新。支持 STL、OBJ、DAE、GLB/glTF。核对相对路径与大小写，模型切换后重新连接 |
 | 编程、执行、预览 | `src/components/teach/Programming.tsx` 处理 Lua 和调试，`Execution.tsx` 的步骤演示由前端计时推进。`src/components/control/MotionCommandPanel.tsx` 的轨迹预览走 App 的 `PreviewMotion`，不会把真实主站切换成 MuJoCo |
 | 诊断 | App `LogManager` 汇聚事件，实时生产者与格式化、存储分离。查询和 SSE 仅收集 warn 及以上，文件与控制台各按配置过滤。遇到 gap 或进程重启时结合文件和新会话游标恢复上下文 |
-| 设备信息 | App [`robot_info_json.hpp`](../src/robot_info_json.hpp) 仍有占位元数据，从站摘要来自驱动配置，不能据此判断扫描完整性。`Robot::getJointStatus` 当前固定返回 0，驱动状态须回到真实状态字和主站诊断核对 |
+| 设备信息 | App [`robot_info_json.hpp`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/robot_info_json.hpp) 仍有占位元数据，从站摘要来自驱动配置，不能据此判断扫描完整性。`Robot::getJointStatus` 当前固定返回 0，驱动状态须回到真实状态字和主站诊断核对 |
 
 当前源码入口的日志目录为 `rocos-app/logs/`，文件和控制台阈值均为 info，单文件 50 MiB，最多 20 个文件，刷新间隔 1000 ms。诊断默认允许 4 个 SSE 客户端及 1 个并发下载。`server/urdf_server.py` 是演示服务，SHM Web 是总线诊断工具，均不能代替 App 的控制链验证。
 
@@ -736,9 +736,9 @@ ROBOT_HOST=127.0.0.1 ROBOT_PORT=8080 DIAGNOSTICS_PORT=8082 VITE_PORT=5173 npm ru
 | 要改什么 | 首先追踪的代码 | 至少覆盖的证据 |
 |---|---|---|
 | 增加型号或适配设备 | 资源库清单 → App `app_config.cpp`、`model.cpp`、`joint_binding.cpp` → `hardware.cpp` → 后端 ENI/PDO 或 MJCF | 来源与许可、目录可解析、正反向轴映射、单位和限位、静态校验、仿真与显示分别验证 |
-| 新增运动或改变插补 | [`MotionInterface`](../src/motion_interface.hpp) → 具体 `move_*.cpp` → `Robot` 启动回调、停止与恢复 → `Executor` | 独立轨迹用例、已到位、拒绝、急变、结束与暂停停止。预览路径单独核对 |
-| 修改控制器或切换模式 | [`ControllerInterface`](../src/controller_interface.hpp) → `SetWorkMode` → `GenerateCmd/UpdateCmd` → `Hardware` | 启动反馈与首条目标连续性、所需 PDO、模式反馈、失败后恢复、停机路径。不能只注册类型名 |
-| 改 FK、IK 或动力学 | [`ModelInterface`](../src/model_interface.hpp)、`model.cpp`、`model_limits.cpp`、`cmake/pin_ik.cmake` | 轴序、参考系、FK 回代、mimic、限位、多解连续性、求解成本及失败路径 |
+| 新增运动或改变插补 | [`MotionInterface`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/motion_interface.hpp) → 具体 `move_*.cpp` → `Robot` 启动回调、停止与恢复 → `Executor` | 独立轨迹用例、已到位、拒绝、急变、结束与暂停停止。预览路径单独核对 |
+| 修改控制器或切换模式 | [`ControllerInterface`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/controller_interface.hpp) → `SetWorkMode` → `GenerateCmd/UpdateCmd` → `Hardware` | 启动反馈与首条目标连续性、所需 PDO、模式反馈、失败后恢复、停机路径。不能只注册类型名 |
+| 改 FK、IK 或动力学 | [`ModelInterface`](https://github.com/rocos-sia/rocos-app/blob/632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6/src/model_interface.hpp)、`model.cpp`、`model_limits.cpp`、`cmake/pin_ik.cmake` | 轴序、参考系、FK 回代、mimic、限位、多解连续性、求解成本及失败路径 |
 | 改控制协议、Lua、RCI 或前端 | 先刷新 Apifox 在线定义 → `robot_http_server.cpp`、`lua_script_engine.cpp`、`servo_type.hpp`、`librocos/`、Viz 客户端和状态管理 | 分清 HTTP 契约和 UDP 二进制协议，验证持权与丢权、交接、断线、乱序、超时和脚本互斥，显式记录在线定义与实现差异 |
 | 改主站启动或过程映像 | ECM `EcConfig/EcDemoApp/EcShmV2` 或 IgH `runtime_options/pdo_config/eni_config/ethercat_master/cyclic_task`，再检查 App 的配置与导出 | 配置双向验证、物理顺序、字节对齐、状态有效位、就绪时序、错误退出。无真实总线时标注未验证 |
 | 改公共内存定义 | SHM `abi.hpp → access.hpp → shared_memory_config.hpp`，随后复核四个消费者、Web 工具与子模块固定提交 | 布局与偏移断言、跨进程读写和不兼容拒绝、单写、超时、退出清理。ABI v1/v2 不兼容，布局不兼容时须协调版本、重编译和停机部署 |
@@ -749,19 +749,25 @@ ROBOT_HOST=127.0.0.1 ROBOT_PORT=8080 DIAGNOSTICS_PORT=8082 VITE_PORT=5173 npm ru
 <a id="evidence"></a>
 ## 14. 核对基线与验证记录
 
-本表用于复核本次文档。以各仓库当前源码及其固定子模块为准，不代表这些二进制已经作为一套产品完成联合验收。
+本表记录 2026-12-21 的仿真准备基线。开测时另按[逐项核对单](docs/preflight.md)复核远端和本地实际版本。以各仓库当前源码及其固定子模块为准，不代表这些二进制已经作为一套产品完成联合验收。
 
 | 仓库 | 分支与提交 | 软件版本及来源 | 固定的 SHM 提交 |
 |---|---|---|---|
-| `rocos-app` | `v3@fedac35` | `3.2.0-rc.23`，`CMakeLists.txt` | `14618b7` |
+| `rocos-app` | `v3@632fc20` | `3.2.0-rc.25`，`CMakeLists.txt` | `14618b7` |
 | `rocos-ecm` | `v3@63f62b8` | `3.1.0-rc.11`，`CMakeLists.txt` | `efbdb1a` |
 | `rocos-igh` | `v3@5cafe85` | `3.2.0-rc.3`，`VERSION` | `87c436c` |
 | `rocos-shm` | `main@14618b7` | `2.0.0`，`CMakeLists.txt`，ABI 2 | 公共仓库自身 |
-| `rocos-mujoco` | `v3@c6c0f14` | `3.0.4-rc.1`，`VERSION` | `87c436c` |
+| `rocos-mujoco` | `v3@8f22691`（本地） | `3.0.4-rc.2`，`VERSION` | `14618b7` |
 | `rocos-viz` | `v3@d39df3a` | `rocos-web 3.1.0-rc.12`，`package.json` | 不链接 |
 | `rocos-resources` | `main@de34b0c` | `manifest.json` 资源索引格式 1，型号与工具各有包版本 | 不链接 |
 
-本次 App 工作区的 `3rdparty/pin_ik` 实际为 `553fd1f`，父仓库固定 `92e2d56`，前者缺当前构建清单要求的 `src/worker_thread.cpp`。`3rdparty/rocos-shm` 实际为 `87c436c`，父仓库固定 `14618b7`。本次比较的三种 SHM 提交的 `include/` 内容一致。验证使用临时源码副本恢复父仓库固定提交，保留原工作区。原有 `build/` 中的旧产物未用于验证。
+本次 App 的 pin_ik 为 `92e2d56`，Pinocchio 为 `ed3bb75`。App 和 MuJoCo 均将 rocos-shm 锁定在 main 的 `14618b7`。MuJoCo 的本地提交 `8f22691` 基于远端 `c6c0f14`，仅递增 RC 并将 SHM 从 `87c436c` 升级，未推送。两版头文件树一致，实际 SHM 实例及布局仍需上线核对。ECM、IgH 保留各自锁定值，未用于本次仿真。测试仓库按自身分支记录实际提交。
+
+本次仅完成静态准备。App Trace 与普通版体检各 79 项通过、1 项告警、0 项失败。告警来自当时测试仓库的未提交修改。四条写路由的静态差异和本次排除决定见[仿真范围](README.md#simulation-scope)。
+
+### 历史验证记录
+
+以下是升级前的历史证据，不能作为上述新基线的验收结果。当时 App 工作区的 `3rdparty/pin_ik` 实际为 `553fd1f`，父仓库固定 `92e2d56`，前者缺当前构建清单要求的 `src/worker_thread.cpp`。`3rdparty/rocos-shm` 实际为 `87c436c`，父仓库固定 `14618b7`。本次比较的三种 SHM 提交的 `include/` 内容一致。验证使用临时源码副本恢复父仓库固定提交，保留原工作区。原有 `build/` 中的旧产物未用于验证。
 
 | 已执行的验证 | 观察结果 |
 |---|---|

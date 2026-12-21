@@ -1,10 +1,10 @@
 # Reference only. v3 is mandatory, differences within v3 are recorded.
 repos:
   app: 632fc20f6d181ddbc5c1a1e88f7e668ec12bb4c6
-  simulator: c6c0f14c0e033a9242aa6692a37bc078e64add12
+  simulator: 8f22691ae2b85bd97ce68dd493242e8909151ceb  # Local 3.0.4-rc.2
   viz: d39df3a3bd8c83acf5e24eb6dc82b18ee7a2e5d1
   app_shm: 14618b7d7502873640422ee187e9607a80211586
-  simulator_shm: 87c436c49777834964a5f1a38d46b4e0c74d34b2
+  simulator_shm: 14618b7d7502873640422ee187e9607a80211586
   pin_ik: 92e2d56185a843d48ade921809fa1fa681a34cf7
   pinocchio: ed3bb75ce96cf26e84aebd8b73785407950a0f1f
 runtime:

@@ -2,10 +2,11 @@
 reference: '2026-12-21'
 repos:
   app: [v3, 632fc20]
-  simulator: [v3, c6c0f14]
+  simulator: [v3, 8f22691]  # Local 3.0.4-rc.2 on top of c6c0f14
   viz: [v3, d39df3a]
+  # Both gitlinks pin rocos-shm main. Detached HEAD is expected.
   app_shm: [null, 14618b7]
-  simulator_shm: [null, 87c436c]
+  simulator_shm: [null, 14618b7]
   pin_ik: [null, 92e2d56]
 api:
   project: 8387612
