@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rocos-test"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=5.4"]
+
+[project.scripts]
+rocos-test = "rocos_test.cli:main"
+
+[tool.setuptools]
+packages = ["rocos_test", "cases"]

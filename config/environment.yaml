@@ -1,0 +1,18 @@
+# Resolve paths relative to the rocos-test checkout.
+app: ../rocos-app-v3
+simulator: ../rocos-mujoco
+viz: ../rocos-viz
+trace_build: build/trace
+normal_build: build
+master_id: 53
+period_us: 1000
+control_port: 18080
+diagnostics_port: 18082
+viz_port: 15173
+timeout_s: 25
+stale_us: 20000
+blackbox:
+  before_s: 30
+  after_s: 10
+  overrun_us: 20000
+  max_output_mib: 5120
