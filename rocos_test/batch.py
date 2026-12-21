@@ -132,7 +132,7 @@ class Batch:
              source="历史离线归档" if historical else "本机手工触发", historical=historical,
              node=inv.get("node", "未记录"), actor=getpass.getuser(), build_id=identity(inv),
              attempts=[], blocked={}, issues={}, entries=[], pending=None))
-        (path / "sync.md").write_text("# T08 本地同步台账\n\n飞书未启用，未上传。\n")
+        (path / "sync.md").write_text("# T08 本地同步台账\n\n批次已在本地建立。飞书同步结果按时间追加，以最后一次为准。\n")
         batch = cls(path)
         batch.append(header(batch.state, inv), defer=True)
         batch.summarize()
@@ -156,11 +156,17 @@ class Batch:
                     stream.write(f"\n{entry['body']}\n\n条目 {entry['id']} · {entry['at']}\n{marker}\n")
 
     def summarize(self):
+        if self.state.get("sequence"):
+            from .campaign_archive import summary_lines
+            self.append(summary_lines(self.state))
+            return
         self.state["statistics"] = statistics(self.state)
         self.append(summary(self.state))
 
     def block(self, case, reason):
         s = self.state
+        if s.get("sequence"):
+            raise ValueError("Archived campaign plans are immutable")
         if case not in s["cases"] or any(a["case"] == case for a in s["attempts"]) or s["pending"]:
             raise ValueError("Only unstarted plan items can be blocked")
         if not reason.strip():
@@ -170,6 +176,8 @@ class Batch:
 
     def begin(self, case, run, inv, reason=None, retest=None):
         s = self.state
+        if s.get("sequence"):
+            raise ValueError("Use campaign --retest for archived sequences")
         if s["pending"] or case not in s["cases"]:
             raise ValueError("Unknown plan item or incomplete attempt, check batch show/recover")
         if identity(inv) != s["build_id"]:
@@ -182,6 +190,8 @@ class Batch:
         origin = None
         if retest:
             origin = find_issue(retest).state["issues"][retest]
+            if "target" in origin:
+                raise ValueError("Campaign issues require campaign --retest")
             if prior and prior[-1].get("issue") and retest != prior[-1]["issue"]:
                 raise ValueError("Use the issue linked to this plan item")
             if origin["case"] != case or origin["state"] == "已关闭":
@@ -213,8 +223,12 @@ class Batch:
         eid = a["execution_id"]
         if result.get("execution_id", eid) != eid:
             raise ValueError("Wrong execution ID")
-        if not a.get("issue") and result["status"] == "FAIL" and "new_issue" not in a:
-            a["new_issue"] = allocate("BUG", 3)
+        from . import ledger
+        from .triage import classify
+        finding = classify(run, a["case"], result, analysis)
+        a.update(finding=finding, retest=bool(a.get("issue")))
+        if not a.get("issue") and finding.get("signature") and "new_issue" not in a:
+            a["new_issue"] = ledger.existing(finding) or allocate("BUG", 3)
             save(self.path / "batch.json", s)
         result["issue"] = a["issue"] or a.get("new_issue")
         save(run / "result.json", result)
@@ -238,19 +252,18 @@ class Batch:
             issue.update(state="重新打开" if status == "FAIL" else "待复测",
                          last_retest=eid, last_status=status)
             s["issues"][original] = issue
-        elif status == "FAIL":
+        elif a.get("new_issue"):
             a["issue"] = a.pop("new_issue")
-            s["issues"][a["issue"]] = dict(state="新建", owner="待确认", priority="待确认", severity="待确认",
-                first=eid, case=a["case"], batch=s["batch_id"], observed=a["observed"],
-                deviation=result["failures"][0], version=s["version"])
+            s["issues"][a["issue"]] = (ledger.homes().get(a["issue"]) or
+                                       ledger.new_issue(s, a, finding))
         s["pending"] = None
         s["blocked"].pop(a["case"], None)
         s["attempts"].append(a)
-        self.append(execution(a, analysis, manifest, final), defer=True)
-        if status == "FAIL" and not original:
+        self.append(execution(a, analysis, manifest, final) + [f"分类 {finding['category']} · {finding['detail']}"], defer=True)
+        if a["issue"] and not original and s["issues"][a["issue"]]["first"] == eid:
             self.append([f"### T03 问题 {a['issue']}｜{a['plan']}｜新建",
                          f"{eid} · {a['ended_at']} · 记录人 {a['actor']} · 构建和环境见 T01。",
-                         f"首个已确认偏差 {result['failures'][0]}。预期 {CASES[a['case']][1]}。实际 {a['observed']}。",
+                         f"首个偏差 {finding['detail']}。预期 {CASES[a['case']][1]}。实际 {a['observed']}。",
                          f"复现条件见 {eid} 的配置、命令及 T02。证据 {eid}-A01 起。未自动复现。",
                          "影响限本次检查，类别、根因、严重度、优先级和负责人待确认。下一步核对首个偏差与原始时序。"], defer=True)
         self.append([f"### T04 证据 {eid}｜{a['issue'] or '无关联问题'}",
@@ -270,6 +283,8 @@ class Batch:
                 home.append(note, defer=True)
                 home.summarize()
         self.summarize()
+        ledger.reconcile(self)
+        self.state = read(self.path/"batch.json")
         return a
 
 
@@ -291,7 +306,20 @@ def update_issue(args):
         raise ValueError("Provide reviewer and basis")
     if args.state == "已关闭" and issue.get("last_status") != "PASS":
         raise ValueError("Closing requires an explicitly linked passing retest")
-    issue.update(state=args.state, owner=args.owner,
+    if args.state == "已关闭" and issue.get("references"):
+        required = {r["case"] for r in issue["references"].values() if not r["retest"]}
+        if any(issue.get("retest_results", {}).get(c) != "PASS" for c in required):
+            raise ValueError("Every affected case needs a passing retest since the last failure")
+    category = getattr(args, "category", None) or issue.get("category", "待判定")
+    from .feishu_sync import auto_sync
+    from .feishu_report import public_note
+    issue.setdefault("reviews", []).append(dict(at=now(), state=args.state, previous=previous, owner=args.owner,
+                                                 retest=issue.get("last_retest"),
+                                                 public_note=public_note(getattr(args, "public_note", None)),
+                                                 note=args.note, category=category,
+                                                 severity=args.severity or issue["severity"],
+                                                 priority=args.priority or issue["priority"]))
+    issue.update(state=args.state, owner=args.owner, category=category,
                  severity=args.severity or issue["severity"], priority=args.priority or issue["priority"])
     for path in root().glob("*/B-*/batch.json"):
         batch = Batch(path.parent)
@@ -303,9 +331,12 @@ def update_issue(args):
                 if a["execution_id"] == issue["last_retest"]:
                     a["reviewed"] = True
         batch.append([f"### T05 处理 {args.issue}｜{now()}｜{getpass.getuser()}",
-                      f"{previous} → {args.state} · 负责人 {args.owner} · {issue['severity']} / {issue['priority']}",
+                      f"{previous} → {args.state} · {category} · 负责人 {args.owner} · {issue['severity']} / {issue['priority']}",
                       args.note], defer=True)
         if args.state == "已关闭":
             batch.append([f"### T06 关闭 {args.issue}｜{issue['last_retest']}｜{args.owner}", args.note], defer=True)
         batch.summarize()
+    from .ledger import refresh
+    refresh()
+    auto_sync([issue["version"]])
     return home.report

@@ -263,6 +263,12 @@ def run(args, supervise):
                 or not {v for k in names for v in PREREQS[k]} <= set(prerequisite["cases"])):
             raise ValueError("T1 requires --prerequisite campaign-ID with matching passed T0 cases, mode and build")
         report["prerequisite"] = prerequisite["sequence"]
+    from .campaign_archive import FORMAL_ROUNDS
+    if getattr(args, "retest", None):
+        report.update(retest=args.retest, reason=args.reason)
+    save(group / "summary.json", report)
+    if args.rounds >= FORMAL_ROUNDS or getattr(args, "archive", False):
+        args.archive_sequence = group.name
     clean = True
     for i in range(1 if args.mode=="session" else args.rounds):
         row = dict(round=i+1, status="BLOCKED", steps=[])

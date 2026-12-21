@@ -123,6 +123,60 @@ def summary(s):
         f"待复核 {sum(i['state'] == '待复测' for i in s['issues'].values())}",
         f"判定覆盖率 {stats['coverage']} · 已判定项通过率 {stats['pass_rate']} · 首次通过率 {stats['first_pass_rate']}",
         f"未解决 {len(unresolved)} · 跟进 {s['actor']} · 复查时间待确认。仅限 T01 范围，"
-        "设备终态与清理见 T02，证据索引见 T04。飞书未启用。",
+        "设备终态与清理见 T02，证据索引见 T04。飞书同步状态见本地 T08。",
         *rows, *[f"- {k} {v['state']} · {v['severity']} / {v['priority']} · {v['owner']}"
                  for k, v in s["issues"].items()]]
+
+
+def percent(n, total):
+    return f"{n / total:.1%}（{n}/{total}）" if total else "不适用"
+
+
+def campaign_items(s):
+    """V1.2 §7.1. One configured scenario/parameter pair, independent of its round count."""
+    # A flow is a single end-to-end assertion. Steps are not additional plan items.
+    cases = ["http-flow"] if s["mode"] == "flow" else s["cases"]
+    groups = {case: [] for case in cases}
+    attempts = {}
+    for row in s["attempts"]:
+        if row["execution_id"] in attempts:
+            raise ValueError("Duplicate campaign execution")
+        attempts[row["execution_id"]] = row
+        groups[row["case"]].append(row["status"])
+    results = {}
+    for case, history in groups.items():
+        if "FAIL" in history:
+            status = "FAIL"
+        elif case in s.get("blocked", {}) or "BLOCKED" in history:
+            status = "BLOCKED"
+        elif not history:
+            status = "NOT_RUN"
+        elif s["mode"] != "session" and len(history) < s["target"]:
+            status = "BLOCKED"
+        elif s["mode"] == "session" and s["statistics"]["started"] < s["target"]:
+            status = "BLOCKED"
+        else:
+            status = "PASS"
+        results[case] = status
+    counts = Counter(results.values())
+    judged = counts["PASS"] + counts["FAIL"]
+    started = [history[0] for history in groups.values() if history]
+    return dict(planned=len(groups), judged=judged, executions=len(attempts),
+                counts={k: counts[k] for k in ("PASS", "FAIL", "BLOCKED", "NOT_RUN")},
+                coverage=percent(judged, len(groups)), pass_rate=percent(counts["PASS"], judged),
+                first_pass_rate=percent(started.count("PASS"), len(started)),
+                unresolved=sum(i["state"] != "已关闭" for i in s["issues"].values()),
+                triage={k: {name: i[name] for name in
+                            ("severity", "suggested_severity", "owner", "suggested_role") if name in i}
+                        for k, i in s["issues"].items()},
+                results=results)
+
+
+def plan_lines(m):
+    c = m["counts"]
+    return [
+        f"计划 {m['planned']} 项，已判定 {m['judged']} 项。通过 {c['PASS']}，失败 {c['FAIL']}，"
+        f"阻塞 {c['BLOCKED']}，未测 {c['NOT_RUN']}。实际执行 {m['executions']} 次。",
+        f"计划项判定覆盖率 {m['coverage']} · 已判定项通过率 {m['pass_rate']} · 首次通过率 {m['first_pass_rate']}。",
+        f"截至本次汇总，未解决问题 {m['unresolved']} 个（按主问题号去重）。"
+    ]

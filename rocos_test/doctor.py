@@ -87,6 +87,9 @@ def doctor_report(stack=None, *, trace=True, viz=True, browser=True):
     for cmd, package in [("git","git"), ("fuser","psmisc"), ("stdbuf","coreutils")]:
         exe = shutil.which(cmd)
         add("command."+cmd, bool(exe), exe or cmd, cmd, f"sudo apt-get install {package}")
+    lark = shutil.which("lark-cli")
+    add("command.lark-cli", bool(lark), lark or "未检测到 lark-cli", "飞书可选依赖",
+        "本地归档不受影响。可用 rocos-test feishu <版本> --prompt 登记目标。", warn=True)
     add("python", sys.version_info >= (3,10), platform.python_version(), ">=3.10", setup)
     add("pyyaml", tuple(map(int, yaml.__version__.split(".")[:2])) >= (5,4), yaml.__version__, ">=5.4", setup)
     for key, resolver in (("results", lambda: ROOT / "results"), ("reports", reports)):

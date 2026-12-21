@@ -220,15 +220,28 @@ def offline(batch, run, inv):
 
 def batch_command(args):
     action = args.operation
+    if action == "issues":
+        from .ledger import refresh
+        from .batch import root
+        issues = refresh()
+        print(json.dumps(issues, ensure_ascii=False, indent=2) if args.json else (root()/"issues.md").read_text())
+        return 0
     if action == "new":
         batch = Batch.create(args.cases, Stack(trace=not args.normal, viz=not args.no_viz).inventory())
     elif action == "issue":
         print(update_issue(args))
         return 0
+    elif action == "import" and args.run_id.startswith("campaign-"):
+        from .campaign_archive import archive_campaign
+        batch = archive_campaign(args.run_id, related=args.related, basis=args.reason)
     elif action == "import":
+        if args.related or args.reason:
+            raise ValueError("--related requires a campaign ID")
         run = run_path(args.run_id)
         inv = read(run / "manifest.json")
         case = inv.get("case") or read(run / "result.json")["case"]
+        if case == "campaign":
+            raise ValueError("Import the full sequence using batch import campaign-ID")
         if inv["run_id"] != run.name:
             raise ValueError("Run ID mismatch")
         if any(p.is_symlink() for p in run.rglob("*")):
@@ -266,6 +279,17 @@ def main():
     series.add_argument("--mode", choices=("cold","session","flow"), default="cold")
     series.add_argument("--no-viz", action="store_true")
     series.add_argument("--prerequisite", help="T0 campaign ID for real T1")
+    series.add_argument("--archive", action="store_true", help="Also archive a short development sequence")
+    series.add_argument("--retest", help="Link a planned retest to an existing BUG-ID")
+    series.add_argument("--reason")
+    feishu = commands.add_parser("feishu", help="Configure and sync the Feishu issue ledger")
+    feishu.add_argument("version")
+    target = feishu.add_mutually_exclusive_group()
+    target.add_argument("--prompt", action="store_true")
+    target.add_argument("--target")
+    target.add_argument("--clear", action="store_true")
+    for flag in ("preview", "sync", "enable-auto", "disable-auto", "retry-unverified"):
+        target.add_argument("--" + flag, action="store_true")
     commands.add_parser("down")
     commands.add_parser("analyze").add_argument("run_id")
     batches = commands.add_parser("batch").add_subparsers(required=True, dest="operation")
@@ -279,12 +303,19 @@ def main():
         if name == "block":
             cmd.add_argument("case", choices=CASES)
             cmd.add_argument("--reason", required=True)
-    batches.add_parser("import").add_argument("run_id")
+    importer = batches.add_parser("import")
+    importer.add_argument("run_id")
+    importer.add_argument("--related", help="Associate a new historical failure with an existing BUG-ID")
+    importer.add_argument("--reason")
+    from .triage import CATEGORIES
+    batches.add_parser("issues").add_argument("--json", action="store_true")
     issue = batches.add_parser("issue")
+    issue.add_argument("--category", choices=CATEGORIES)
     issue.add_argument("issue")
     issue.add_argument("state", choices=STATES)
     issue.add_argument("--owner", required=True)
     issue.add_argument("--note", required=True)
+    issue.add_argument("--public-note", help="Optional sanitized short summary for Feishu")
     issue.add_argument("--severity", choices=("S1", "S2", "S3", "S4"))
     issue.add_argument("--priority", choices=("P0", "P1", "P2", "P3"))
     for name in ("doctor", "up", "run"):
@@ -300,6 +331,11 @@ def main():
             cmd.add_argument("case", choices=RUN_CASES, default="startup", nargs="?")
     args = parser.parse_args()
     try:
+        if args.action == "feishu":
+            from .feishu_sync import command
+            with writer():
+                command(args)
+            return 0
         if args.action == "doctor":
             from .doctor import output
             return output(args)
@@ -337,8 +373,8 @@ def main():
             raise RuntimeError(PLATFORM)
         with exclusive():
             if args.action == "campaign":
-                from . import campaign
-                return campaign.run(args, supervise)
+                from .campaign_archive import execute
+                return execute(args, supervise)
             if args.action == "batch":
                 with writer():
                     return batch_command(args)

@@ -63,6 +63,54 @@ python3 -m rocos_test campaign http-all --mode flow --rounds 1 --no-viz
 
 在对应 `results/<run_id>/` 查看 `rounds.json`、每步的 `evidence.json`、脚本快照与 `analysis.json`。T1 另存页面截图、脱敏请求 `network.json` 及 `links.json`。使用本机单调时间、方法、路径、响应和请求 ID，关联关键写请求和机器人信息查询到 FSM、脚本及最近的同实例 SHM 样本。重复或缺失匹配不能算通过。App 不追踪周期性 state GET，诊断服务、WebSocket 与一般轮询不计入该关联。时间邻近只证明采样位置，运动效果仍需独立断言。
 
+## 正式归档与问题台账
+
+`campaign` 计划至少 10 轮时，在结束后把结果自动复制到 `报告根目录/<App版本>/B-日期-序号/`。默认沿用 `ROCOS_TEST_REPORTS` 或 `doctor` 显示的归档目录。一个序列对应一个批次。失败、阻塞和通过都保留实际轮次，提前中止不会填充剩余轮次。同会话一次执行有多轮，计划内重复不计重试。原始数据继续保存在 `results/`。短序列可加 `--archive`，不会被视为正式验收。
+
+```bash
+python3 -m rocos_test batch import <campaign-ID>
+python3 -m rocos_test batch show <批次号>
+python3 -m rocos_test batch issues
+python3 -m rocos_test batch issues --json
+python3 -m rocos_test batch issue <BUG-ID> 定位中 --owner '<负责人>' --note '<依据>' --category 疑似产品缺陷
+python3 -m rocos_test campaign <场景> --rounds 10 --retest <BUG-ID> --reason '<修复版本和复测依据>'
+```
+
+- `batch import` 读取原序列，不启动仿真。校验版本、执行号和轮次，复制原始记录，逐文件比对 SHA-256 后才发布批次。重复导入同一个序列沿用原批次。中断后可用同一命令补录，缺少源证据或身份不一致时先核对原始数据。
+- 报告根目录的 `issues.md` 和 `issues.json` 按 BUG 编号汇总，`batch.json` 保留关联执行号和处理记录。原始结论与原因分类独立。正常拒绝、预期保护、测试问题、环境问题保留在批次中。其他失败先按疑似产品缺陷或待判定登记，只有人工复核可以标为已确认产品缺陷。
+- 暂停保持期间重复完成事件按状态、事件和拒绝证据跨 HTTP/Lua 归并。RCI 按成功退出、连续释放、失效令牌及使能终态归类。其他未知失败按同场景及完整偏差信息暂归一组。首次补录时，人工确认同一根因可附加 `--related <BUG-ID> --reason '<同因依据>'`。归并不等于确认根因。
+- 复测需沿用原模式和入口，至少 10 轮且不低于原目标。T1 仍需同基线的 T0 前置。关联入口须分别通过，人工复核后才可通过 `batch issue` 关闭。原始失败保留，后续同类失败会重新打开问题。
+
+循环报告按用例和参数组统计计划项，按执行号统计实际尝试，另列轮次进度。首次通过率只计有实际尝试的计划项。未解决问题按批次截止时的主问题号去重，跨批次合并时同一问题仅计一次。详见[问题记录规范第 7.1 节](ROCOS控制器自动化全流程测试问题记录规范.md#71-计算口径)。
+
+### 飞书 BUG 台账同步
+
+默认只做本地归档。使用有目标文档编辑权限的飞书账号，首次准备时安装并授权。已配置的账号可跳过安装和初始化。
+
+```bash
+npm install -g --prefix "$HOME/.local" @larksuite/cli@1.0.101
+export PATH="$HOME/.local/bin:$PATH"
+lark-cli config init --new --brand feishu --lang zh
+lark-cli auth login --domain docs
+lark-cli auth status --verify
+```
+
+在浏览器中分别完成应用绑定和用户授权。每个版本单独选择位置。支持登记文档、知识库或云空间文件夹，自动追加只支持已有的 `/docx/` 文档。登记链接会去掉查询参数和片段，映射只保存在本机报告根目录的 `.feishu-targets.json`。
+
+```bash
+V=3.2.0-rc.25
+python3 -m rocos_test feishu "$V" --prompt       # 登记链接
+python3 -m rocos_test feishu "$V" --preview      # 仅本地预览该版本全部条目
+python3 -m rocos_test feishu "$V" --enable-auto  # 开启后立即补录，后续自动追加
+python3 -m rocos_test feishu "$V"                # 查询目标、开关及最近结果
+python3 -m rocos_test feishu "$V" --sync         # 单次核对及补录，不改变开关
+```
+
+- `--enable-auto` 绑定当前版本和文档。更换目标、`--clear` 或 `--disable-auto` 会关闭该绑定。开启后，正式批次归档、历史导入、处理和复测在本地保存完成后触发同步。跨版本复测追加到 BUG 首见版本的文档。查询台账不会触发写入。
+- 遵循[问题记录规范](ROCOS控制器自动化全流程测试问题记录规范.md)。按 BUG 关联批次同步 T01 计划、T02 执行和循环批次 T07 总结。首次分开追加 T03 主单和 T04 关键证据。同类现象沿用原 BUG 编号，追加 T02、T04、T05 差异。处理写 T05，实际复测写 T06。每条使用独立 REC 编号，旧摘要按回执核对后保留并补充。上传状态、分类、负责人、优先级、严重度和可公开的结构化摘要。`batch issue` 的 `--note` 保留在本地，可用 `--public-note` 单独提供已脱敏的 64 字以内摘要。原始日志、脚本、附件和未识别的错误正文留在本地。
+- 从飞书读取全文并校验文档 ID 和版本。逐条预览后仅在文末追加，回读正文核对。遇到已有同号异文、重复条目或已验证内容被删除时停止，禁止自动覆盖。批次下 `feishu/` 保存脱敏条目，`sync.md` 追加 T08 记录，报告根目录的 `.feishu-status.json` 记录最近一次结果。
+- 自动同步失败会输出警告，保留原始测试结论。手动同步失败返回非零。修复授权或网络后先运行 `--sync` 重新读取。若写入结果仍不确定，在目标文档人工核实对应条目确实不存在后才可执行 `python3 -m rocos_test feishu "$V" --retry-unverified`。该命令只允许重试内容未变且未确认的写入，仍会先查重。不要通过重跑机器人动作补传。
+
 ## 首次准备与冻结
 
 在仓库根目录执行。联调仅支持 **Linux x86_64**，需要可访问的 `/proc`、可读写的 `/dev/shm` 以及本机回环网络。容器须允许查看本次进程和监听端口。所有受测产品仓库必须检出 **v3**，包括 App、MuJoCo 和启用时的 Viz。测试框架使用自己的开发分支。子模块按各自父仓的 gitlink 校验，允许 detached HEAD。
@@ -173,9 +221,9 @@ python3 -m rocos_test run trace --batch "$B" --no-viz --reason "填写前置条�
 - 每个用例当前仅有固定参数组 P01。按计划项统计，按实际尝试分配 E 编号。未开始的项为 NOT_RUN，已知依赖阻塞可用 block 标记，不分配执行号。实际前置检查失败时记录一次 BLOCKED。证据完整且检查通过为 PASS，已证实偏差为 FAIL，其他证据不足为 BLOCKED。运行退出码与用例结论分开，非零表示用例未通过或命令本身失败。
 - 各次使用相同的 `--no-viz` 和 `--normal` 选项。版本、工作区摘要、程序、配置、模型或环境不同需新建批次。启动后还会比对动态库和控制器版本。旧批次不会自动合并。无自动重试。重复执行必须给出 `--reason`。已确认失败需要原问题号，复测通过后等待人工确认，原记录保留。
 - 批次归档优先使用 `ROCOS_TEST_REPORTS`，其次是可写的 `~/Documents/ROCOS测试记录`，再回退到 `${XDG_STATE_HOME:-~/.local/state}/rocos-test/reports`。目录下按版本和批次号分组。原始证据和 campaign 仍在本仓 `results/`。同一归档根目录串行写入。每次自动运行会额外复制证据，需要预留相应空间。原始文件可能含本机路径和诊断信息，仅限本地访问。
-- `report.md` 追加 T01 计划、T02 执行、失败时的 T03 问题、T04 证据、按需 T05 处理和 T06 复测、各截止时点的 T07 统计。以末尾总结为当前结果。`batch.json` 保存结构化记录。证据按执行号存入 `evidence/`，文件索引包含相对路径、大小、时间与 SHA-256。模型、配置和清单在 `environment/`。T08 预留 `sync.md` 和 `feishu/`，未连接或上传飞书。
+- `report.md` 追加 T01 计划、T02 执行、失败时的 T03 问题、T04 证据、按需 T05 处理和 T06 复测、各截止时点的 T07 统计。以末尾总结为当前结果。`batch.json` 保存结构化记录。证据按执行号存入 `evidence/`，文件索引包含相对路径、大小、时间与 SHA-256。模型、配置和清单在 `environment/`。T08 同步状态和脱敏条目见 `sync.md` 和 `feishu/`。
 - 单次运行中断后先确认无遗留子进程，使用 `batch recover "$B"` 从本地结果补归档或补写报告，不重放动作。无最终结果的中断按证据判定。已有 `results/RUN_ID/` 通过 `batch import RUN_ID` 在临时副本上离线复核，生成独立历史批次，保留原结论和原分析。历史记录只能按当时采集字段检查。交互式 up 不自动建计划，可在收尾后导入。
-- FAIL 建立本地待定位问题，严重程度、优先级、根因和负责人留待确认。复测用原用例与 `--retest`，跨构建时改用新批次，会向原批次追加去向。关闭必须有关联的通过记录，并明确写入复核依据。以下为命令格式，使用实际编号与结论替换变量。
+- FAIL 建立本地待定位问题，可据已核实的影响提出建议等级和跟进岗位，实际指派、确认等级、优先级和根因单独记录。复测用原用例与 `--retest`，跨构建时改用新批次，会向原批次追加去向。关闭必须有关联的通过记录，并明确写入复核依据。以下为命令格式，使用实际编号与结论替换变量。
 
 ```bash
 python3 -m rocos_test batch issue "$BUG" 定位中 --owner "$OWNER" --note "$NOTE" --severity S3 --priority P1
