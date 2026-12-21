@@ -9,7 +9,7 @@ from cases.owned import NEW_LUA, OWNED
 from rocos_test import campaign, matrix
 from rocos_test.browser import match_requests
 from rocos_test.business import verify_business
-from rocos_test.incidents import fault_diagnostics, scheduled
+from rocos_test.incidents import fault_diagnostics, feedback_warning, scheduled
 from rocos_test.ui_cases import PREREQS, UI, verify_links
 
 
@@ -89,6 +89,25 @@ class Conditions(unittest.TestCase):
 
 
 class IncidentScope(unittest.TestCase):
+    def test_feedback_warning_requires_injected_app_timeout(self):
+        warning=dict(module="Hardware",level="warn",id=3,code=-1008,
+                     message="Stale master feedback (limit=20000 us)",
+                     timestamp="1970-01-01T08:00:01.020+08:00")
+        incident=dict(begin=0,app_timeout=dict(mono_ns=21_100_000,unix_us=1_021_100))
+        with TemporaryDirectory() as tmp:
+            run=Path(tmp)
+            (run/"configuration").mkdir()
+            (run/"configuration/effective.yaml").write_text(
+                "robot: {master: {cycle: 1000}, servo: {max_missing_cycles: 20}}")
+            self.assertEqual(feedback_warning([warning],incident,run),{3})
+            self.assertFalse(feedback_warning([warning],{},run))
+            self.assertFalse(feedback_warning([warning,dict(warning,id=4)],incident,run))
+            for change in (dict(module="Robot"),dict(level="error"),dict(code=-1),
+                           dict(message="Stale master feedback (limit=10000 us)"),
+                           dict(timestamp="1970-01-01T00:00:00.999+00:00"),
+                           dict(timestamp="1970-01-01T00:00:01.022+00:00")):
+                self.assertFalse(feedback_warning([dict(warning,**change)],incident,run))
+
     def test_diagnostics_are_exact(self):
         events=[dict(module="Robot",level="error",id=1,code=-1008,
                      message="Control cycle 222 failed: LostHeartbeat (-1008)."),
@@ -99,20 +118,27 @@ class IncidentScope(unittest.TestCase):
         self.assertFalse(fault_diagnostics(events))
 
     def test_fault_requires_window_and_recovery(self):
-        row=dict(scenario="lua-reset",state="CHECKED",start_ns=10,end_ns=100,fault_begin=30,fault_end=60)
+        row=dict(scenario="lua-reset",state="CHECKED",start_ns=10,end_ns=100,fault_begin=30,fault_end=60,run_id="r")
         events=[dict(to=state,mono_ns=stamp,accepted=True) for state,stamp in
                 zip(["ENABLING","STOPPED","ERROR_STATE","RESETTING","IDLE"],[12,20,42,70,80])]
         events[2].update({"from":"STOPPED","event":"EventErrorOccurred","code":-1008})
         events[3].update(event="EventResetReq")
         bus=[dict(kind="heartbeat_timeout",mono_ns=40),dict(kind="heartbeat_resumed",mono_ns=50)]
+        commands=[]
         def lines(path):
-            return {"commands.jsonl":[],"events.jsonl":events,"bus.jsonl":bus}[path.name]
+            return {"commands.jsonl":commands,"events.jsonl":events,"bus.jsonl":bus}[path.name]
         with TemporaryDirectory() as tmp:
             run=Path(tmp)
             (run/"rounds.json").write_text(json.dumps([row]))
             def inspect():
                 return scheduled(run,{"case":"campaign"},lines)
             self.assertEqual(inspect()["error_state"],42)
+            commands.append(dict(kind="heartbeat_timeout",mono_ns=43,unix_us=10,code=-1008,run_id="r"))
+            self.assertNotIn("app_timeout",inspect())
+            commands.append(dict(kind="heartbeat_resumed",mono_ns=65,code=0,run_id="r"))
+            self.assertEqual(inspect()["app_timeout"]["mono_ns"],43)
+            commands[0]["mono_ns"]=29
+            self.assertNotIn("app_timeout",inspect())
             events[2]["accepted"]=False
             self.assertFalse(inspect())
             events[2]["accepted"]=True

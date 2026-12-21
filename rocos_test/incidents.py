@@ -1,6 +1,9 @@
 """Only exact, terminally verified injected incidents qualify as expected."""
 import json
 import re
+from datetime import datetime
+
+import yaml
 
 
 def scheduled(run, manifest, lines):
@@ -42,7 +45,38 @@ def scheduled(run, manifest, lines):
             incident["event"]=="EventErrorOccurred" and incident["code"]==-1008 and
             first<=incident["mono_ns"]<=last<events[3]["mono_ns"] and events[3]["event"]=="EventResetReq"):
         return {}
-    return dict(error_state=incident["mono_ns"],begin=first,end=last)
+    expected=dict(error_state=incident["mono_ns"],begin=first,end=last)
+    # The App's 50 ms monitor may miss a short injection or observe recovery after SIGCONT.
+    beats=[c for c in commands if c["kind"].startswith("heartbeat_")]
+    if ([(c["kind"],c.get("code")) for c in beats]==[("heartbeat_timeout",-1008),("heartbeat_resumed",0)]
+            and first<=beats[0]["mono_ns"]<=last and beats[0]["mono_ns"]<beats[1]["mono_ns"]
+            and all(c.get("run_id")==row["run_id"] for c in beats)):
+        expected["app_timeout"]={k:beats[0].get(k) for k in ("mono_ns","unix_us")}
+    return expected
+
+
+def feedback_warning(events, incident, run):
+    """Match only the warning emitted just before the injected App timeout trace."""
+    timeout=incident.get("app_timeout")
+    warnings=[e for e in events if e.get("code")==-1008 and e["level"]=="warn"]
+    if not timeout or len(warnings)!=1 or warnings[0]["module"]!="Hardware":
+        return set()
+    warning=warnings[0]
+    if not warning.get("id") or sum(e.get("id")==warning["id"] for e in events)!=1:
+        return set()
+    try:
+        robot=yaml.safe_load((run/"configuration/effective.yaml").read_text())["robot"]
+        limit=robot["master"]["cycle"]*robot["servo"]["max_missing_cycles"]
+        stamp=datetime.fromisoformat(warning["timestamp"])
+        # Diagnostics have millisecond precision. Map the injection window to the App clock.
+        end_us=timeout["unix_us"]
+        begin_us=end_us-(timeout["mono_ns"]-incident["begin"])//1000
+        if (warning["message"]==f"Stale master feedback (limit={limit} us)" and stamp.tzinfo
+                and begin_us//1000<=round(stamp.timestamp()*1000)<=end_us//1000):
+            return {warning["id"]}
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError):
+        pass  # Incomplete evidence leaves the warning unexpected.
+    return set()
 
 
 def fault_diagnostics(events):

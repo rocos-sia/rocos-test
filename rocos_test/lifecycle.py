@@ -96,10 +96,12 @@ def validate(run, manifest, analysis, lines):
             events = info if isinstance(info, list) else info["events"]
             expected_ids = set()
             if "error_state" in incident:
-                from .incidents import fault_diagnostics
+                from .incidents import fault_diagnostics, feedback_warning
                 expected_ids = fault_diagnostics(events)
                 if not expected_ids:
                     errors.append("Missing exact injected fault diagnostics")
+                else:
+                    expected_ids.update(feedback_warning(events, incident, run))
             for step in rounds:
                 if step["scenario"]=="lua-idle" and step.get("script_state")=="COMPLETED":
                     ids = step.get("diagnostic_ids",[])
